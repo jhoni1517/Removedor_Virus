@@ -179,3 +179,69 @@ def test_receita_mostra_detalhe_de_cada_etapa_e_confere_no_fim(monkeypatch):
     assert r["etapas"] == [{"id": "economia_off", "ok": True, "detalhe": "desligado"}]
     assert r["depois"]["problemas"] == [{"id": "reiniciar"}] and chamadas == [1, 1]
     assert r["antes"]["problemas"] == [{"id": "reiniciar"}] and r["relatorio_id"]
+
+
+class Protegido:
+    """HyperOS que não deixa desativar nem remover, mas aceita appops, balde e netpolicy."""
+    serial = "ABC"
+
+    def __init__(self):
+        self.ops, self.balde, self.bloq, self.cmds = {}, "10", set(), []
+
+    def sh(self, cmd, timeout=120, erro=False):
+        self.cmds.append(cmd)
+        if cmd.startswith("pm list packages -e"):
+            return "package:com.miui.msa.global"
+        if cmd.startswith("pm list packages -U"):
+            return "package:com.miui.msa.global uid:10123"
+        if cmd.startswith("pm disable-user"):
+            return "Error: java.lang.SecurityException: Shell cannot change component state"
+        if cmd.startswith("pm uninstall"):
+            return "Failure [DELETE_FAILED_INTERNAL_ERROR]"
+        m = re.fullmatch(r"appops get \S+ (\w+)", cmd)
+        if m:
+            return f"{m[1]}: {self.ops.get(m[1], 'allow')}"
+        m = re.fullmatch(r"appops set \S+ (\w+) (\w+)", cmd)
+        if m:
+            self.ops[m[1]] = m[2]
+            return ""
+        if cmd.startswith("am get-standby-bucket"):
+            return self.balde
+        m = re.fullmatch(r"am set-standby-bucket \S+ (\w+)", cmd)
+        if m:
+            self.balde = {"restricted": "45", "active": "10"}.get(m[1], m[1])
+            return ""
+        m = re.fullmatch(r"cmd netpolicy (add|remove) restrict-background-blacklist (\d+)", cmd)
+        if m:
+            (self.bloq.add if m[1] == "add" else self.bloq.discard)(m[2])
+            return ""
+        if cmd == "cmd netpolicy list restrict-background-blacklist":
+            return "Restrict background blacklisted UIDs: " + " ".join(self.bloq)
+        return ""
+
+
+def test_app_protegido_vira_neutralizado_e_desfaz():
+    from celscan.acoes import sistema
+
+    c = Protegido()
+    r = sistema.tirar(c, "com.miui.msa.global")
+    assert r["resultado"] == "neutralizado" and r["ok"]
+    assert "DELETE_FAILED" in r["detalhe"] and "sem internet em segundo plano" in r["detalhe"]
+    assert c.ops == {"RUN_ANY_IN_BACKGROUND": "ignore", "POST_NOTIFICATION": "ignore", "WAKE_LOCK": "ignore",
+                     "SYSTEM_ALERT_WINDOW": "deny"}
+    assert c.balde == "45" and c.bloq == {"10123"}
+    ok, _ = quarentena.restaurar(c, r["desfazer_id"])
+    assert ok and c.ops["POST_NOTIFICATION"] == "allow" and c.balde == "10" and not c.bloq
+
+
+def test_essencial_e_perigoso():
+    from celscan.acoes import otimizacao, sistema
+
+    assert sistema.tirar(Protegido(), "com.android.systemui")["resultado"] == "protegido"
+    import pytest
+    mp = pytest.MonkeyPatch()
+    mp.setattr(otimizacao, "lista_uad", lambda: {"com.x.y": {"removal": "Unsafe"}})
+    try:
+        assert sistema.tirar(Protegido(), "com.x.y")["resultado"] == "precisa_confirmar"
+    finally:
+        mp.undo()

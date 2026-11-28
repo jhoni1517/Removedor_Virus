@@ -194,16 +194,20 @@ def apps_da_marca(ap) -> dict[str, Any]:
     marca = _marca(ap)
     todos = set(re.findall(r"^package:([\w.]+)", ap.sh("pm list packages -u"), re.M))
     ativos = set(re.findall(r"^package:([\w.]+)", ap.sh("pm list packages -e"), re.M))
+    from celscan.acoes import sistema
+
+    lista = [a for a in (*LISTAS.get(marca, ()), *LISTAS["todas"]) if a.pacote in todos and not essencial(a.pacote)]
+    # neutralizado = o Android não deixou tirar, mas o app não roda, não notifica e não usa internet escondido
+    neutros = sistema.neutralizados(ap, {a.pacote for a in lista if a.pacote in ativos})
     itens = []
-    for a in (*LISTAS.get(marca, ()), *LISTAS["todas"]):
-        if a.pacote not in todos or essencial(a.pacote):
-            continue
+    for a in lista:
         itens.append({"pacote": a.pacote, "nome": a.nome, "grupo": a.grupo, "explicacao": a.explicacao,
-                      "perde": a.perde, "ativo": a.pacote in ativos, "marcado": a.grupo in MARCADOS})
+                      "perde": a.perde, "ativo": a.pacote in ativos and a.pacote not in neutros,
+                      "neutralizado": a.pacote in neutros, "marcado": a.grupo in MARCADOS})
     return {"marca": marca, "grupos": GRUPOS, "apps": itens}
 
 
-def remover_apps(ap, pacotes: list[str], progresso=None, cancelar=None) -> dict[str, Any]:
+def remover_apps(ap, pacotes: list[str], progresso=None, cancelar=None, forte: bool = True) -> dict[str, Any]:
     """Desativa (ou remove só para o usuário) apps da lista. Recusa qualquer pacote fora da lista curada."""
     conhecidos = {a.pacote for lista in LISTAS.values() for a in lista}
     feitos = []
@@ -216,8 +220,10 @@ def remover_apps(ap, pacotes: list[str], progresso=None, cancelar=None) -> dict[
         if progresso:
             progresso({"etapa": "faxina", "descricao": "Tirando apps inúteis", "detalhe": pkg, "atual": i,
                        "total": len(pacotes), "estimativa_s": 2 * (len(pacotes) - i)})
-        ok, motivo = otimizacao.desativar_detalhado(ap, pkg)
-        feitos.append({"pacote": pkg, "ok": ok, "motivo": motivo})
+        from celscan.acoes import sistema
+
+        r = sistema.tirar(ap, pkg, forte=forte)
+        feitos.append({"pacote": pkg, "ok": r["ok"], "motivo": r["detalhe"], "resultado": r["resultado"]})
     return {"apps": feitos, "removidos": sum(f["ok"] for f in feitos),
             "falhas": [f for f in feitos if not f["ok"]]}
 

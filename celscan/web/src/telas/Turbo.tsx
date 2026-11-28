@@ -165,7 +165,7 @@ function PainelFicha({ d }: { d: Dispositivo }) {
 }
 
 /* ---------------------------------------------------------------- faxina geral */
-interface AppMarca { pacote: string; nome: string; grupo: string; explicacao: string; perde: string; ativo: boolean; marcado: boolean }
+interface AppMarca { pacote: string; nome: string; grupo: string; explicacao: string; perde: string; ativo: boolean; marcado: boolean; neutralizado?: boolean }
 interface Dns { modo: string; servidor: string | null; provedor: string | null; opcoes: { id: string; nome: string; servidor: string; descricao: string }[] }
 
 function PainelFaxina({ d }: { d: Dispositivo }) {
@@ -244,22 +244,23 @@ function PainelAppsSistema({ d }: { d: Dispositivo }) {
 
   async function remover() {
     await rodar("remover", async () => {
-      const t = await esperar(await api<Tarefa<{ apps: { pacote: string; ok: boolean; motivo: string }[] }>>("/faxina/apps", { corpo: { serial: d.serial, pacotes: [...escolhidos] } }));
+      const t = await esperar(await api<Tarefa<{ apps: { pacote: string; ok: boolean; motivo: string; resultado?: string }[] }>>("/faxina/apps", { corpo: { serial: d.serial, pacotes: [...escolhidos] } }));
       if (t.estado !== "concluida") throw new Error(t.erro ?? "A remoção não terminou.");
       const lista = t.resultado?.apps ?? [];
       const ok = lista.filter((x) => x.ok).length;
       const nomes = Object.fromEntries((dados?.apps ?? []).map((a) => [a.pacote, a.nome]));
       setFalhas(lista.filter((x) => !x.ok).map((x) => ({ nome: nomes[x.pacote] ?? x.pacote, motivo: x.motivo })));
-      avisar({ tipo: ok === lista.length ? "ok" : "erro", duracao: 9000, texto: ok === lista.length
-        ? `${ok} app(s) removidos e conferidos no celular.`
-        : `${ok} de ${lista.length} app(s) saíram. Veja abaixo por que os outros não saíram.` });
+      const neutros = lista.filter((x) => x.resultado === "neutralizado").length;
+      avisar({ tipo: ok === lista.length ? "ok" : "erro", duracao: 10000, texto: ok === lista.length
+        ? `${ok - neutros} app(s) removidos${neutros ? ` e ${neutros} neutralizado(s) (o sistema não deixou tirar, mas não rodam, não notificam e não usam internet escondido)` : ""}. Tudo conferido no celular.`
+        : `${ok} de ${lista.length} app(s) resolvidos. Veja abaixo por que os outros não saíram.` });
       setFeito(true);
     });
     await carregar();
   }
   async function devolver(a: AppMarca) {
     await rodar(a.pacote, async () => {
-      const r = await api<{ ok: boolean }>("/faxina/devolver", { corpo: { serial: d.serial, pacote: a.pacote } });
+      const r = await api<{ ok: boolean }>("/sistema/devolver", { corpo: { serial: d.serial, pacote: a.pacote } });
       avisar({ tipo: r.ok ? "ok" : "erro", texto: r.ok ? `${a.nome} voltou.` : `O Android não devolveu ${a.nome}. Tente pelo Histórico.` });
     });
     await carregar();
@@ -320,13 +321,14 @@ function PainelAppsSistema({ d }: { d: Dispositivo }) {
           </div>
         )}
         <OutrosDeFabrica d={d} curados={new Set(dados.apps.map((a) => a.pacote))} aoMudar={carregar} />
+        <TodosDoSistema d={d} aoMudar={carregar} />
         {fora.length > 0 && (
           <div className="mt-6">
             <p className="mb-2 text-sm font-semibold">Já removidos</p>
             <ul className="divide-y divide-linha text-sm">
               {fora.map((a) => (
                 <li key={a.pacote} className="flex items-center justify-between gap-3 py-1.5">
-                  <span>{a.nome}</span>
+                  <span>{a.nome}{a.neutralizado ? <span className="ml-2 text-xs text-atencao">neutralizado</span> : null}</span>
                   <Botao variante="fantasma" onClick={() => devolver(a)} disabled={!!ocupado}>{ocupado === a.pacote ? "..." : "Devolver"}</Botao>
                 </li>
               ))}
@@ -925,6 +927,114 @@ function OutrosDeFabrica({ d, curados, aoMudar }: { d: Dispositivo; curados: Set
             <Botao className="mt-2" onClick={desativar} disabled={!!ocupado || sel.size === 0}>{ocupado === "desativar" ? "Desativando..." : `Desativar ${sel.size} app(s)`}</Botao>
           </>)}
           {falhas.length > 0 && <ul className="mt-2 text-sm">{falhas.map((f) => <li key={f.pacote}><span className="text-perigo">✗</span> {f.pacote}: <span className="text-fraco">{f.motivo}</span></li>)}</ul>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- todos os apps do sistema (modo especialista) */
+interface AppSistema { pacote: string; nome: string | null; estado: "ativo" | "desativado" | "removido" | "neutralizado"; essencial: boolean; risco: string; descricao: string }
+interface ResTirar { pacote: string; ok: boolean; resultado: string; detalhe: string }
+const RISCO: Record<string, [string, string]> = {
+  seguro: ["seguro", "text-ok"], avancado: ["avançado", "text-atencao"], especialista: ["especialista", "text-atencao"],
+  perigoso: ["perigoso", "text-perigo"], desconhecido: ["sem informação", "text-fraco"], essencial: ["protegido", "text-fraco"],
+};
+
+function TodosDoSistema({ d, aoMudar }: { d: Dispositivo; aoMudar: () => void }) {
+  const { esperar, avisar } = useApp();
+  const { ocupado, rodar } = useAcao();
+  const [aberto, setAberto] = useState(false);
+  const [apps, setApps] = useState<AppSistema[] | null>(null);
+  const [busca, setBusca] = useState("");
+  const [filtro, setFiltro] = useState<"ativos" | "fora" | "todos">("ativos");
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [pausar, setPausar] = useState(false);
+  const [res, setRes] = useState<ResTirar[]>([]);
+
+  async function carregar() {
+    await rodar("carregar", async () => { setApps((await api<{ apps: AppSistema[] }>(`/sistema/apps?serial=${q(d.serial)}`)).apps); setSel(new Set()); });
+  }
+  useEffect(() => { if (aberto && !apps) carregar(); }, [aberto]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const perigosos = (apps ?? []).filter((a) => sel.has(a.pacote) && (a.risco === "perigoso" || a.risco === "desconhecido"));
+  async function tirar() {
+    const perigoso_ok = perigosos.length > 0;
+    if (perigoso_ok && !window.confirm(`${perigosos.length} app(s) marcados são perigosos ou sem informação (${perigosos.slice(0, 4).map((a) => a.nome ?? a.pacote).join(", ")}${perigosos.length > 4 ? "..." : ""}).\n\nTirar um desses pode fazer alguma função do celular parar (câmera, chamadas, digital...). Tudo volta pelo botão Devolver ou pelo Histórico. Continuar?`)) return;
+    await rodar("tirar", async () => {
+      const t = await esperar(await api<Tarefa<{ apps: ResTirar[] }>>("/sistema/tirar", { corpo: { serial: d.serial, pacotes: [...sel], pausar, perigoso_ok } }));
+      if (t.estado !== "concluida") throw new Error(t.erro ?? "Não terminou.");
+      const lista = t.resultado?.apps ?? [];
+      setRes(lista);
+      const ok = lista.filter((x) => x.ok).length;
+      avisar({ tipo: ok === lista.length ? "ok" : "erro", texto: `${ok} de ${lista.length} app(s) tirados ou neutralizados (conferido no celular).` });
+    });
+    await carregar(); aoMudar();
+  }
+  async function devolver(pacote: string) {
+    await rodar(pacote, async () => {
+      const r = await api<{ ok: boolean }>("/sistema/devolver", { corpo: { serial: d.serial, pacote } });
+      avisar({ tipo: r.ok ? "ok" : "erro", texto: r.ok ? "O app voltou." : "O Android não devolveu. Tente pelo Histórico." });
+    });
+    await carregar(); aoMudar();
+  }
+
+  const termo = busca.trim().toLowerCase();
+  const visiveis = (apps ?? []).filter((a) => (filtro === "todos" || (filtro === "ativos" ? a.estado === "ativo" : a.estado !== "ativo"))
+    && (!termo || a.pacote.toLowerCase().includes(termo) || (a.nome ?? "").toLowerCase().includes(termo) || a.descricao.toLowerCase().includes(termo)));
+  const nomeRes: Record<string, string> = { removido: "removido", desativado: "desativado", neutralizado: "neutralizado", falhou: "não saiu", protegido: "protegido", precisa_confirmar: "precisa confirmar" };
+
+  return (
+    <div className="mt-6 border-t border-linha pt-4">
+      <button className="text-sm font-semibold text-destaque" onClick={() => setAberto(!aberto)} aria-expanded={aberto}>
+        {aberto ? "▾" : "▸"} Todos os apps do sistema (modo especialista)
+      </button>
+      {aberto && (
+        <div className="mt-3 text-sm">
+          <p className="text-fraco">Qualquer app de fábrica, até os que a marca não deixa tirar: quando o Android recusa, o CelScan <b>neutraliza</b> (o app fica, mas não roda, não notifica, não segura o celular acordado e não usa internet escondido). Apps essenciais (tela inicial, telefone, configurações) ficam protegidos.</p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="procurar (ex.: miui, facebook, analytics)" aria-label="Procurar app"
+              className="min-w-56 flex-1 rounded-md border border-linha bg-superficie px-3 py-1.5" />
+            {(["ativos", "fora", "todos"] as const).map((f) => (
+              <button key={f} onClick={() => setFiltro(f)} className={`rounded-full border px-3 py-1 ${filtro === f ? "border-ok bg-ok-suave text-ok" : "border-linha"}`}>{f === "ativos" ? "Ativos" : f === "fora" ? "Já tirados" : "Todos"}</button>
+            ))}
+          </div>
+          {!apps && <p className="mt-2 text-fraco">Lendo todos os apps do sistema (≈20 s)...</p>}
+          {apps && (<>
+            <p className="mt-2 text-fraco">{visiveis.length} de {apps.length} app(s).</p>
+            <ul className="mt-1 max-h-[28rem] divide-y divide-linha overflow-auto rounded-md border border-linha">
+              {visiveis.map((a) => {
+                const [rot, cor] = RISCO[a.risco] ?? ["", "text-fraco"];
+                return (
+                  <li key={a.pacote} className="flex items-center gap-2 p-2">
+                    {a.estado === "ativo"
+                      ? <input type="checkbox" disabled={a.essencial} checked={sel.has(a.pacote)} onChange={() => setSel(alternar(sel, a.pacote))} aria-label={`Marcar ${a.pacote}`} />
+                      : <span className="w-4" />}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate">{a.nome ? <b>{a.nome} </b> : null}<span className="font-mono text-xs">{a.pacote}</span></span>
+                      {a.descricao && <span className="block truncate text-xs text-fraco" title={a.descricao}>{a.descricao}</span>}
+                    </span>
+                    <span className={`shrink-0 text-xs ${cor}`}>{rot}</span>
+                    {a.estado !== "ativo" && (<>
+                      <span className="shrink-0 text-xs text-atencao">{a.estado}</span>
+                      <Botao variante="fantasma" onClick={() => devolver(a.pacote)} disabled={!!ocupado}>{ocupado === a.pacote ? "..." : "Devolver"}</Botao>
+                    </>)}
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <Botao variante="primario" onClick={tirar} disabled={!!ocupado || sel.size === 0}>{ocupado === "tirar" ? "Tirando..." : `Tirar ${sel.size} app(s)`}</Botao>
+              <label className="flex items-center gap-2"><input type="checkbox" checked={pausar} onChange={(e) => setPausar(e.target.checked)} /> Se não sair, pausar também (ícone cinza, o app não abre)</label>
+            </div>
+          </>)}
+          {res.length > 0 && (
+            <ul className="mt-3 space-y-1">
+              {res.map((x) => (
+                <li key={x.pacote}><span className={x.ok ? "text-ok" : "text-perigo"}>{x.ok ? "✓" : "✗"}</span> <span className="font-mono text-xs">{x.pacote}</span> · <b>{nomeRes[x.resultado] ?? x.resultado}</b> <span className="text-fraco">{x.detalhe}</span></li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
     </div>

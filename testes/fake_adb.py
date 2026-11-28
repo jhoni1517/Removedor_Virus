@@ -209,6 +209,9 @@ if a[0] == "shell":
     if c.startswith("df -k"):
         fim("Filesystem 1K-blocks Used Available Use% Mounted on\n"
             "/dev/block/dm-5 115343360 90000000 25343360 78% /data")
+    if c.startswith("pm list packages -s"):  # apps de fábrica (modo especialista)
+        fim("package:com.android.systemui\npackage:com.facebook.appmanager\npackage:com.miui.analytics\n"
+            "package:com.motorola.genie\npackage:com.android.chrome")
     if c.startswith("pm list packages -e"):
         fim("package:com.facebook.appmanager\npackage:com.whatsapp\npackage:com.miui.analytics")
     if c.startswith("appops set") or c.startswith("pm revoke") or c.startswith("pm grant"):

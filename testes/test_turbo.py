@@ -358,7 +358,8 @@ def test_faxina_nao_finge_quando_o_app_continua_la():
     x = Xiaomi()
     x.mente = True
     r = faxina.remover_apps(x, ["com.mi.globalbrowser"])
-    assert not r["apps"][0]["ok"] and r["removidos"] == 0 and "DELETE_FAILED" in r["falhas"][0]["motivo"]
+    # não finge que removeu: o app continua lá, então ele é NEUTRALIZADO (e diz por que não saiu)
+    assert r["apps"][0]["resultado"] == "neutralizado" and "DELETE_FAILED" in r["apps"][0]["motivo"]
     assert any(c.startswith("pm uninstall -k --user 0") for c in x.cmds)
 
 

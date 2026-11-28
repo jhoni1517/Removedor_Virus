@@ -55,6 +55,7 @@ NOMES = {
     "limpeza_cache": "limpeza de cache",
     "debloat": "remoção de apps",
     "diagnostico": "diagnóstico",
+    "sistema_tirar": "remoção de apps do sistema",
 }
 
 

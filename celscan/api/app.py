@@ -39,6 +39,7 @@ from celscan.acoes import (
     otimizacao,
     quarentena,
     recuperacao,
+    sistema,
     turbo,
 )
 from celscan.acoes.espelho import EspelhoErro, Espelhos, OpcoesEspelho
@@ -377,6 +378,13 @@ class PedidoApagar(BaseModel):
 class PedidoPacoteSerial(BaseModel):
     serial: str
     pacote: Pacote
+
+
+class PedidoTirarSistema(BaseModel):
+    serial: str
+    pacotes: list[Pacote] = Field(min_length=1, max_length=300)
+    pausar: bool = False        # neutralizado + ícone cinza (pm suspend)
+    perigoso_ok: bool = False   # tirar mesmo os que a lista UAD marca como perigosos
 
 
 class PedidoAssinaturas(BaseModel):
@@ -1336,6 +1344,35 @@ def criar_app(token: str | None = None, observar: bool = True) -> FastAPI:
 
     aparelhos.ao_conectar = auto_otimizar
 
+    # ---- todos os apps do sistema (modo especialista): tirar, neutralizar, devolver
+    @app.get("/api/sistema/apps")
+    def sistema_apps(serial: str) -> dict[str, Any]:
+        return _turbo(sistema.listar, aparelhos.pronto(serial))
+
+    @app.post("/api/sistema/tirar")
+    def sistema_tirar(p: PedidoTirarSistema) -> dict[str, Any]:
+        ap = livre(p.serial)
+
+        def rodar(progresso, cancelar):
+            res = []
+            for n, pkg in enumerate(p.pacotes, 1):
+                if cancelar.is_set():
+                    break
+                progresso({"etapa": "sistema", "descricao": "Tirando apps do sistema", "detalhe": pkg, "atual": n - 1,
+                           "total": len(p.pacotes), "estimativa_s": 4 * (len(p.pacotes) - n + 1)})
+                try:
+                    res.append(sistema.tirar(ap, pkg, pausar=p.pausar, perigoso_ok=p.perigoso_ok))
+                except (adb.AdbErro, ValueError) as e:
+                    res.append({"pacote": pkg, "ok": False, "resultado": "falhou", "detalhe": str(e)[:150]})
+            ok = sum(r["ok"] for r in res)
+            _registrar_turbo(p.serial, f"Apps do sistema: {ok} de {len(res)} tirados/neutralizados")
+            return {"apps": res}
+        return nova_tarefa("sistema_tirar", p.serial, rodar)
+
+    @app.post("/api/sistema/devolver")
+    def sistema_devolver(p: PedidoPacoteSerial) -> dict[str, Any]:
+        return _turbo(sistema.devolver, livre(p.serial), p.pacote)
+
     # ---- memória por modelo, relatórios da otimização e otimizar ao conectar
     @app.get("/api/compatibilidade")
     def compatibilidade() -> dict[str, Any]:
@@ -1638,8 +1675,8 @@ def criar_app(token: str | None = None, observar: bool = True) -> FastAPI:
                     break
                 progresso({"etapa": "debloat", "descricao": "Desativando apps pré-instalados", "detalhe": pkg,
                            "atual": i, "total": len(p.pacotes), "estimativa_s": 2 * (len(p.pacotes) - i)})
-                ok_, motivo = otimizacao.desativar_detalhado(ap, pkg)
-                feitos.append({"pacote": pkg, "ok": ok_, "motivo": motivo})
+                r = sistema.tirar(ap, pkg)
+                feitos.append({"pacote": pkg, "ok": r["ok"], "motivo": r["detalhe"], "resultado": r["resultado"]})
             con = db.conectar()
             ok = [f["pacote"] for f in feitos if f["ok"]]
             if ok:

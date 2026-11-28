@@ -9,6 +9,21 @@ Base: a v3 está sólida e testada (ver `AUDITORIA.md`). O salto para o Studio �
 (funções ❌ da auditoria). **Nada do que existe será jogado fora**: `core/analise/acoes` viram os
 plugins do motor; as telas React migram de pywebview para Tauri.
 
+## Beta 3.7.0b6 (28/11/2026) — tirar QUALQUER app do sistema e neutralizar o que a marca protege
+
+- **Todos os apps do sistema (modo especialista)**, na aba Apps do sistema: lista completa dos apps de fábrica com
+  busca, estado (ativo/desativado/removido/neutralizado) e risco pela lista UAD (seguro, avançado, especialista,
+  perigoso, sem informação). Essenciais (tela inicial, telefone, configurações...) ficam protegidos; perigosos e
+  sem informação pedem confirmação. Devolver em cada app.
+- **Neutralizar** — o que antes "não dava": quando o HyperOS/One UI recusa desativar e remover, o app fica instalado
+  mas perde os poderes, cada um conferido no celular e com desfazer: para agora, não roda em segundo plano
+  (RUN_ANY_IN_BACKGROUND + balde restrito), sem notificação/propaganda (POST_NOTIFICATION), sem segurar o celular
+  acordado (WAKE_LOCK), sem desenhar por cima (SYSTEM_ALERT_WINDOW), sem internet em segundo plano (netpolicy
+  restrict-background-blacklist) e, opcional, pausado (pm suspend: ícone cinza).
+- A mesma escada vale para a lista curada (aba Apps do sistema), o debloat UAD e a otimização completa: o app que
+  não sai vira "neutralizado" em vez de "falhou", e o diagnóstico não o acusa mais como ativo.
+- "Devolver" desfaz tudo: reativa/reinstala, despausa, poderes de volta ao padrão e internet liberada.
+
 ## Beta 3.7.0b5 (20/11/2026) — recomendados e opcionais da 3.7.0b4
 
 RECOMENDADO
