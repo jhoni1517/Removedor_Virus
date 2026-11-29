@@ -7,6 +7,7 @@ import Configuracoes from "./telas/Configuracoes";
 import Balcao from "./telas/Balcao";
 import Conectar from "./telas/Conectar";
 import Fila from "./telas/Fila";
+import Formatar from "./telas/Formatar";
 import Historico from "./telas/Historico";
 import Modo from "./telas/Modo";
 import Recuperar from "./telas/Recuperar";
@@ -82,7 +83,7 @@ const SECOES: { id: Secao; nome: string; icone: typeof ScanLine }[] = [
   { id: "config", nome: "Configurações", icone: Settings },
 ];
 const ABAS: Partial<Record<Secao, [string, string][]>> = {
-  recuperar: [["apagados", "Fotos e arquivos apagados"], ["quebrada", "Celular com tela quebrada"]],
+  recuperar: [["apagados", "Fotos e arquivos apagados"], ["formatar", "Formatar sem perder nada"], ["quebrada", "Celular com tela quebrada"]],
   atendimentos: [["balcao", "Balcão"], ["fila", "Vários celulares"], ["historico", "Histórico"]],
 };
 
@@ -251,6 +252,7 @@ export default function App() {
       <Abas secao={secao} aba={aba} mudar={mudarAba} />
       {secao === "atendimentos" && aba === "balcao" && <Balcao />}
       {secao === "atendimentos" && aba === "fila" && <Fila />}
+      {secao === "recuperar" && aba === "formatar" && <Formatar />}
       {secao === "atendimentos" && aba === "historico" && <Historico onAbrir={abrirHistorico} />}
       {secao === "otimizar" && <Turbo />}
       {secao === "recuperar" && aba === "apagados" && <Recuperar />}

@@ -52,7 +52,6 @@ export function PainelGuia({ serial }: { serial: string }) {
           </li>
         ))}
       </ul>
-      {!g.pronto && <PainelAtalhos serial={serial} compacto />}
       <div className="mt-3 flex gap-2">
         <Botao onClick={conferir} disabled={carregando}>{carregando ? "Conferindo..." : "Conferir de novo"}</Botao>
         {g.pronto && <Botao variante="fantasma" onClick={() => setAberto(false)}>Fechar</Botao>}
@@ -254,7 +253,7 @@ export function PainelAtalhos({ serial, compacto = false }: { serial: string; co
   }
   const abrir = (tela: string, nome: string) => fazer(tela, () => api("/desenvolvedor/abrir", { corpo: { serial, tela } }), `${nome} aberta no celular`);
   const botoes = (
-    <div className="mt-3 flex flex-wrap gap-2">
+    <div className={`${compacto ? "" : "mt-3 "}flex flex-wrap gap-2`}>
       <Botao onClick={() => abrir("desenvolvedor", "Opções do desenvolvedor")} disabled={!!ocupado}>{ocupado === "desenvolvedor" ? "Abrindo..." : "Abrir Opções do desenvolvedor no celular"}</Botao>
       <Botao onClick={() => fazer("ligar", () => api("/desenvolvedor/ligar", { corpo: { serial } }), "Pronto")} disabled={!!ocupado}>{ocupado === "ligar" ? "Ligando..." : "Ligar Opções do desenvolvedor + tela acesa no cabo"}</Botao>
       {!compacto && <Botao variante="fantasma" onClick={() => abrir("sobre", "Sobre o telefone")} disabled={!!ocupado}>Abrir "Sobre o telefone"</Botao>}
@@ -262,7 +261,7 @@ export function PainelAtalhos({ serial, compacto = false }: { serial: string; co
       <Botao onClick={() => fazer("semfio", () => api("/sem-fio/fixar", { corpo: { serial } }), "Conectado pelo Wi-Fi")} disabled={!!ocupado}><Wifi size={15} aria-hidden /> {ocupado === "semfio" ? "Passando para o Wi-Fi..." : "Deixar sem fio (tirar o cabo)"}</Botao>
     </div>
   );
-  if (compacto) return botoes;
+  if (compacto) return <div className="flex flex-wrap items-center gap-2 text-sm"><span className="font-medium"><Smartphone size={14} className="mr-1 inline" aria-hidden />Modo desenvolvedor:</span>{botoes}</div>;
   return (
     <Cartao className="p-5">
       <Cab icone={<Smartphone size={18} aria-hidden />} titulo="Atalhos do celular">Abre direto no celular a tela certa (sem procurar no menu) e liga o que dá para ligar pelo cabo. "Deixar sem fio" passa a conexão para o Wi-Fi e o CelScan reconecta sozinho se cair.</Cab>

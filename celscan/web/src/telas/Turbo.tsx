@@ -1174,6 +1174,7 @@ export default function Turbo() {
           </div>
           <p className="mt-3 text-sm text-fraco">{atual[2]}</p>
         </div>
+        <PainelAtalhos serial={d.serial} compacto />
         <PainelGuia serial={d.serial} />
         <EmAndamento serial={d.serial} ignorar={secao === "otimizar" ? ["turbo_analise", "turbo_receita"] : []} />
         {secao === "otimizar" && (<>
