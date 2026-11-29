@@ -5,7 +5,7 @@ import { useApp } from "../estado";
 import Diagnostico, { PainelDebloat, PainelIPhone } from "./Diagnostico";
 import { PainelBlindagem } from "./Blindagem";
 import { PainelFlagrante } from "./Flagrante";
-import { PainelBateria, PainelEspaco } from "./Gastos";
+import { PainelBateria, PainelEspaco, PainelWhatsapp } from "./Gastos";
 import { MonitorJogo } from "./Monitor";
 import { EmAndamento, ProgressoTarefa, useUltimaTarefa } from "./Andamento";
 import { PainelAtalhos, PainelGolpe, PainelGuia, PainelPerfis, PainelPontos, PainelPrivacidade, PainelVigia } from "./Extras";
@@ -1188,6 +1188,7 @@ export default function Turbo() {
           <PainelFaxina d={d} />
           <PainelEsquecidosTurbo d={d} />
           <PainelRam d={d} />
+          <PainelWhatsapp serial={d.serial} />
           <PainelEspaco serial={d.serial} />
         </>)}
         {secao === "seguranca" && (<>

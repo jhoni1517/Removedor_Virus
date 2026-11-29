@@ -63,3 +63,43 @@ def test_so_apaga_pasta_do_usuario(tmp_path):
     r = gastos.apagar(c, ["/sdcard/DCIM/a.jpg", "/data/x"], tmp_path / "b")
     assert [x["caminho"] for x in r["apagados"]] == ["/sdcard/DCIM/a.jpg"] and len(r["falhas"]) == 1
     assert c.cmds[0] == "rm -f /sdcard/DCIM/a.jpg"
+
+
+def test_teste_de_descarga():
+    leituras = iter(["level: 80\n  Charge counter: 4000000\n  USB powered: false",
+                     "level: 79\n  Charge counter: 3960000\n  USB powered: false",
+                     "level: 78\n  Charge counter: 3920000\n  USB powered: false"])
+
+    class Cel:
+        def sh(self, cmd, **k):
+            return next(leituras)
+
+    import time as _t
+    relogio = iter([0.0, 600.0])
+    original = _t.monotonic
+    gastos.time.monotonic = lambda: next(relogio)
+    try:
+        r = gastos.teste_descarga(Cel(), minutos=1, intervalo=30, dormir=lambda s: None)
+    finally:
+        gastos.time.monotonic = original
+    assert r["ok"] and r["media_ma"] == 480 and r["capacidade_atual_mah"] == 5026 and r["pct_hora"] == 12.0
+    assert r["autonomia_h"] == 10.5 and "normal" in r["veredito"]
+
+    class Carregando:
+        def sh(self, cmd, **k):
+            return "level: 50\n  USB powered: true"
+    assert not gastos.teste_descarga(Carregando())["ok"]
+
+
+def test_whatsapp_por_tipo_e_idade():
+    from celscan.acoes import whatsapp
+    s = {"whatsapp_videos": "10 1048576000 6 524288000 2 104857600", "business_videos": "2 104857600 0 0 0 0",
+         "whatsapp_fotos": "100 52428800 50 10485760 0 0", "whatsapp_status": "", "antigo_voz": "lixo"}
+    r = whatsapp.montar(s)
+    assert [t["id"] for t in r["tipos"]] == ["videos", "fotos"]
+    v = r["tipos"][0]
+    assert v["arquivos"] == 12 and v["mb"] == 1100.0 and v["mb_3meses"] == 500.0 and v["mb_1ano"] == 100.0
+    assert r["total_mb"] == 1150.0
+    import pytest
+    with pytest.raises(ValueError):
+        whatsapp.arquivos(None, ["../etc"], 90)

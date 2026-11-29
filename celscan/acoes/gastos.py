@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 import shlex
+import time
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
@@ -209,3 +210,61 @@ def listar_velhos(ap, ident: str) -> list[str]:
     pasta = MIDIA_VELHA[ident][0]
     saida = ap.sh(f"find {shlex.quote(pasta)} -type f -mtime +180 2>/dev/null | head -n 5000", timeout=120)
     return [x for x in saida.splitlines() if x.strip()]
+
+
+# ---------------------------------------------------------------------------------------------- teste de descarga
+
+RX_BAT = {"nivel": re.compile(r"^\s*level:\s*(\d+)", re.M), "contador": re.compile(r"Charge counter:\s*(\d+)", re.I),
+          "temp": re.compile(r"^\s*temperature:\s*(\d+)", re.M)}
+
+
+def _amostra_bateria(texto: str) -> dict[str, Any]:
+    v = {k: (int(m.group(1)) if (m := rx.search(texto)) else None) for k, rx in RX_BAT.items()}
+    v["carregando"] = bool(re.search(r"(AC|USB|Wireless|Dock) powered:\s*true", texto))
+    return v
+
+
+def avaliar_descarga(inicio: dict[str, Any], fim: dict[str, Any], segundos: float) -> dict[str, Any]:
+    horas = segundos / 3600
+    res: dict[str, Any] = {"minutos": round(segundos / 60, 1), "nivel_inicio": inicio["nivel"],
+                           "nivel_fim": fim["nivel"]}
+    if inicio["contador"] and fim["contador"] and horas > 0:
+        gasto_mah = (inicio["contador"] - fim["contador"]) / 1000
+        res["media_ma"] = round(gasto_mah / horas)
+        if fim["nivel"]:
+            cheio = fim["contador"] / 1000 / (fim["nivel"] / 100)
+            res["capacidade_atual_mah"] = round(cheio)
+            if res["media_ma"] > 0:
+                res["autonomia_h"] = round(cheio / res["media_ma"], 1)
+    if inicio["nivel"] is not None and fim["nivel"] is not None and horas > 0:
+        res["pct_hora"] = round((inicio["nivel"] - fim["nivel"]) / horas, 1)
+    ma = res.get("media_ma")
+    res["veredito"] = ("sem leitura de corrente: este celular não informa" if ma is None else
+                       "consumo baixo (normal com tela ligada parada)" if ma < 350 else
+                       "consumo normal de uso" if ma < 700 else
+                       "consumo alto: algum app pesado ou bateria/aparelho quente — veja 'Quem gasta a bateria'")
+    return res
+
+
+def teste_descarga(ap, minutos: int = 10, progresso=None, cancelar=None, intervalo: float = 30.0,
+                   dormir=time.sleep) -> dict[str, Any]:
+    """Mede quanto a bateria cai em N minutos com o celular em uso normal (sem carregar)."""
+    inicio = _amostra_bateria(ap.sh("dumpsys battery"))
+    if inicio["carregando"]:
+        return {"ok": False, "erro": "o celular está carregando (o cabo USB também carrega). Use 'Deixar sem fio' "
+                                     "nos Atalhos do celular, tire o cabo e rode o teste pelo Wi-Fi."}
+    t0 = time.monotonic()
+    fim = inicio
+    total = max(1, int(minutos * 60 / intervalo))
+    for n in range(1, total + 1):
+        if cancelar is not None and cancelar.is_set():
+            break
+        dormir(intervalo)
+        fim = _amostra_bateria(ap.sh("dumpsys battery"))
+        if fim["carregando"]:
+            return {"ok": False, "erro": "o celular foi colocado para carregar no meio do teste"}
+        if progresso:
+            progresso({"etapa": "bateria", "descricao": "Medindo a descarga", "detalhe":
+                       f"use o celular normalmente · {fim['nivel']}%", "atual": n, "total": total,
+                       "estimativa_s": int((total - n) * intervalo)})
+    return {"ok": True, **avaliar_descarga(inicio, fim, time.monotonic() - t0)}

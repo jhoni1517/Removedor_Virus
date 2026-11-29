@@ -59,6 +59,8 @@ NOMES = {
     "ponto": "ponto de restauração",
     "restaurar": "restauração do celular",
     "perfil": "troca de perfil",
+    "whatsapp": "limpeza do WhatsApp",
+    "teste_bateria": "teste de bateria",
 }
 
 

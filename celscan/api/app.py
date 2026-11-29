@@ -47,6 +47,7 @@ from celscan.acoes import (
     restauracao,
     sistema,
     turbo,
+    whatsapp,
 )
 from celscan.acoes.espelho import EspelhoErro, Espelhos, OpcoesEspelho
 from celscan.acoes.espelho import localizar as localizar_scrcpy
@@ -417,6 +418,19 @@ class PedidoTela(BaseModel):
 
 class PedidoEndereco(BaseModel):
     endereco: str = Field(pattern=r"^\d{1,3}(\.\d{1,3}){3}:\d{2,5}$")
+
+
+class PedidoWhatsapp(BaseModel):
+    serial: str
+    tipos: list[Literal["fotos", "videos", "audios", "voz", "documentos", "figurinhas", "gifs", "status"]] = Field(
+        min_length=1)
+    dias: int = Field(default=90, ge=0, le=3650)
+    backup: bool = True
+
+
+class PedidoTesteBateria(BaseModel):
+    serial: str
+    minutos: int = Field(default=10, ge=3, le=60)
 
 
 class PedidoAssinaturas(BaseModel):
@@ -1431,6 +1445,24 @@ def criar_app(token: str | None = None, observar: bool = True) -> FastAPI:
         desenvolvedor.esquecer(p.endereco)
         return {"ok": True}
 
+    # ---- limpeza do WhatsApp
+    @app.get("/api/whatsapp")
+    def whatsapp_resumo(serial: str) -> dict[str, Any]:
+        return _turbo(whatsapp.resumo, aparelhos.pronto(serial))
+
+    @app.post("/api/whatsapp/limpar")
+    def whatsapp_limpar(p: PedidoWhatsapp) -> dict[str, Any]:
+        ap = livre(p.serial)
+
+        def rodar(progresso, _c):
+            destino = backup.pasta_padrao() / f"{p.serial}-whatsapp-{time.strftime('%Y%m%d-%H%M%S')}" \
+                if p.backup else None
+            r = whatsapp.limpar(ap, p.tipos, p.dias, destino, progresso)
+            _registrar_turbo(p.serial, f"WhatsApp: {len(r['apagados'])} arquivo(s) apagados"
+                             + (f", cópia em {destino}" if destino else ""))
+            return r
+        return nova_tarefa("whatsapp", p.serial, rodar)
+
     # ---- ponto de restauração
     @app.get("/api/pontos")
     def pontos_listar(serial: str) -> dict[str, Any]:
@@ -1575,6 +1607,12 @@ def criar_app(token: str | None = None, observar: bool = True) -> FastAPI:
     def gastos_espaco(p: PedidoSerial) -> dict[str, Any]:
         ap = livre(p.serial)
         return nova_tarefa("espaco", p.serial, lambda progresso, _c: gastos.espaco(ap, progresso))
+
+    @app.post("/api/gastos/teste-bateria")
+    def gastos_teste_bateria(p: PedidoTesteBateria) -> dict[str, Any]:
+        ap = livre(p.serial)
+        return nova_tarefa("teste_bateria", p.serial,
+                           lambda progresso, cancelar: gastos.teste_descarga(ap, p.minutos, progresso, cancelar))
 
     @app.post("/api/gastos/apagar")
     def gastos_apagar(p: PedidoApagar) -> dict[str, Any]:
