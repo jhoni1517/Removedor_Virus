@@ -1,4 +1,4 @@
-import { AlertTriangle, Camera, CheckCircle2, History, MapPin, Mic, Play, ShieldAlert, XCircle } from "lucide-react";
+import { AlertTriangle, Camera, CheckCircle2, History, MapPin, Mic, Play, ShieldAlert, Smartphone, Wifi, XCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, type Tarefa } from "../api";
 import { useApp } from "../estado";
@@ -52,6 +52,7 @@ export function PainelGuia({ serial }: { serial: string }) {
           </li>
         ))}
       </ul>
+      {!g.pronto && <PainelAtalhos serial={serial} compacto />}
       <div className="mt-3 flex gap-2">
         <Botao onClick={conferir} disabled={carregando}>{carregando ? "Conferindo..." : "Conferir de novo"}</Botao>
         {g.pronto && <Botao variante="fantasma" onClick={() => setAberto(false)}>Fechar</Botao>}
@@ -235,6 +236,37 @@ export function PainelGolpe({ serial }: { serial: string }) {
           {r.obs && <p className="mt-2 text-fraco">{r.obs}</p>}
         </div>
       )}
+    </Cartao>
+  );
+}
+
+/* ---------------------------------------------------------------- atalhos: modo desenvolvedor e sem fio */
+export function PainelAtalhos({ serial, compacto = false }: { serial: string; compacto?: boolean }) {
+  const { avisar } = useApp();
+  const [ocupado, setOcupado] = useState("");
+  async function fazer(id: string, f: () => Promise<{ ok: boolean; erro?: string; feitos?: string[]; obs?: string; endereco?: string }>, ok: string) {
+    setOcupado(id);
+    try {
+      const r = await f();
+      avisar({ tipo: r.ok ? "ok" : "erro", duracao: 9000, texto: r.ok ? `${ok}${r.feitos ? `: ${r.feitos.join(", ")}` : ""}${r.endereco ? ` (${r.endereco})` : ""}${r.obs ? `. ${r.obs}` : ""}` : (r.erro ?? "O celular não aceitou.") });
+    } catch (e) { avisar({ tipo: "erro", texto: (e as Error).message }); }
+    finally { setOcupado(""); }
+  }
+  const abrir = (tela: string, nome: string) => fazer(tela, () => api("/desenvolvedor/abrir", { corpo: { serial, tela } }), `${nome} aberta no celular`);
+  const botoes = (
+    <div className="mt-3 flex flex-wrap gap-2">
+      <Botao onClick={() => abrir("desenvolvedor", "Opções do desenvolvedor")} disabled={!!ocupado}>{ocupado === "desenvolvedor" ? "Abrindo..." : "Abrir Opções do desenvolvedor no celular"}</Botao>
+      <Botao onClick={() => fazer("ligar", () => api("/desenvolvedor/ligar", { corpo: { serial } }), "Pronto")} disabled={!!ocupado}>{ocupado === "ligar" ? "Ligando..." : "Ligar Opções do desenvolvedor + tela acesa no cabo"}</Botao>
+      {!compacto && <Botao variante="fantasma" onClick={() => abrir("sobre", "Sobre o telefone")} disabled={!!ocupado}>Abrir "Sobre o telefone"</Botao>}
+      {!compacto && <Botao variante="fantasma" onClick={() => abrir("sem_fio", "Depuração sem fio")} disabled={!!ocupado}>Abrir Depuração sem fio</Botao>}
+      <Botao onClick={() => fazer("semfio", () => api("/sem-fio/fixar", { corpo: { serial } }), "Conectado pelo Wi-Fi")} disabled={!!ocupado}><Wifi size={15} aria-hidden /> {ocupado === "semfio" ? "Passando para o Wi-Fi..." : "Deixar sem fio (tirar o cabo)"}</Botao>
+    </div>
+  );
+  if (compacto) return botoes;
+  return (
+    <Cartao className="p-5">
+      <Cab icone={<Smartphone size={18} aria-hidden />} titulo="Atalhos do celular">Abre direto no celular a tela certa (sem procurar no menu) e liga o que dá para ligar pelo cabo. "Deixar sem fio" passa a conexão para o Wi-Fi e o CelScan reconecta sozinho se cair.</Cab>
+      {botoes}
     </Cartao>
   );
 }

@@ -30,6 +30,7 @@ from celscan.acoes import (
     atendimento,
     backup,
     blindagem,
+    desenvolvedor,
     destravar,
     evidencias,
     faxina,
@@ -408,6 +409,15 @@ class PedidoPerfil(BaseModel):
     perfil: Literal["assistir", "jogar", "bateria", "normal"]
 
 
+class PedidoTela(BaseModel):
+    serial: str
+    tela: Literal["desenvolvedor", "sobre", "sem_fio"]
+
+
+class PedidoEndereco(BaseModel):
+    endereco: str = Field(pattern=r"^\d{1,3}(\.\d{1,3}){3}:\d{2,5}$")
+
+
 class PedidoAssinaturas(BaseModel):
     nome: str = Field(min_length=1, max_length=60)
     conteudo: str = Field(min_length=64, max_length=20_000_000)
@@ -464,6 +474,12 @@ class Aparelhos:
             adb.acompanhar(self.atualizar, self.parar, pausa=self.pausa)
 
         threading.Thread(target=rodar, name="celscan-aparelhos", daemon=True).start()
+        # sem fio estável: reconecta sozinho o que caiu (IPs guardados + celulares pareados anunciando na rede)
+        from celscan.acoes import desenvolvedor
+        def vistos() -> list[str] | None:
+            return None if self.pausa.is_set() else list(self.lista)
+        threading.Thread(target=desenvolvedor.vigiar, args=(vistos, self.parar), name="celscan-sem-fio",
+                         daemon=True).start()
 
     def reiniciar(self) -> list[dict[str, Any]]:
         """Reinicia o servidor adb (resolve briga com outro adb) e relista os aparelhos agora."""
@@ -1364,6 +1380,34 @@ def criar_app(token: str | None = None, observar: bool = True) -> FastAPI:
             pass
 
     aparelhos.ao_conectar = auto_otimizar
+
+    # ---- modo desenvolvedor e conexão sem fio estável
+    @app.get("/api/desenvolvedor/passos")
+    def dev_passos(marca: str | None = None) -> dict[str, Any]:
+        return {"passos": desenvolvedor.passos(marca)}
+
+    @app.post("/api/desenvolvedor/abrir")
+    def dev_abrir(p: PedidoTela) -> dict[str, Any]:
+        return _turbo(desenvolvedor.abrir, aparelhos.pronto(p.serial), p.tela)
+
+    @app.post("/api/desenvolvedor/ligar")
+    def dev_ligar(p: PedidoSerial) -> dict[str, Any]:
+        return _turbo(desenvolvedor.ligar, aparelhos.pronto(p.serial))
+
+    @app.get("/api/sem-fio")
+    def sem_fio_lista() -> dict[str, Any]:
+        return {"conhecidos": [{"endereco": k, **v} for k, v in desenvolvedor.conhecidos().items()]}
+
+    @app.post("/api/sem-fio/fixar")
+    def sem_fio_fixar(p: PedidoSerial) -> dict[str, Any]:
+        info = aparelhos.lista.get(p.serial) or {}
+        return _turbo(desenvolvedor.deixar_sem_fio, aparelhos.pronto(p.serial),
+                      f"{info.get('fabricante', '')} {info.get('modelo', '')}".strip())
+
+    @app.post("/api/sem-fio/esquecer")
+    def sem_fio_esquecer(p: PedidoEndereco) -> dict[str, Any]:
+        desenvolvedor.esquecer(p.endereco)
+        return {"ok": True}
 
     # ---- ponto de restauração
     @app.get("/api/pontos")
