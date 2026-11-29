@@ -65,7 +65,7 @@ function SomAoTerminar() {
   );
 }
 
-interface Config { chave_virustotal: string | null; offline: boolean; tema: string; pasta_dados: string; canal_atualizacao: string; usar_agente: boolean; agente_disponivel: boolean; auto_otimizar?: boolean; dias_retorno: number; contato_loja: string; abusech_chave?: string | null }
+interface Config { chave_virustotal: string | null; offline: boolean; tema: string; pasta_dados: string; canal_atualizacao: string; usar_agente: boolean; agente_disponivel: boolean; auto_otimizar?: boolean; vigiar?: boolean; dias_retorno: number; contato_loja: string; abusech_chave?: string | null }
 
 
 interface ResumoAssin { baixadas: number; proprias: number; idade_h: number | null; tem_chave: boolean }
@@ -284,7 +284,13 @@ export default function Configuracoes() {
 
       {cfg && (
         <Cartao className="p-5">
-          <h2 className="font-semibold">Otimizar sozinho ao conectar</h2>
+          <h2 className="font-semibold">Vigia e otimização automática</h2>
+          <label className="mt-2 flex items-start gap-3 text-sm">
+            <input type="checkbox" className="mt-1 h-4 w-4 accent-[var(--destaque)]" checked={cfg.vigiar !== false}
+              onChange={(e) => salvar({ vigiar: e.target.checked })} />
+            <span>Vigia contínuo: enquanto o celular está conectado, avisa na hora se um app for instalado, se ligarem uma
+              acessibilidade, um leitor de notificações ou um administrador, ou se abrir anúncio por cima de outro app.</span>
+          </label>
           <label className="mt-2 flex items-start gap-3 text-sm">
             <input type="checkbox" className="mt-1 h-4 w-4 accent-[var(--destaque)]" checked={!!cfg.auto_otimizar}
               onChange={(e) => salvar({ auto_otimizar: e.target.checked })} />

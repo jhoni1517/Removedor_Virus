@@ -199,7 +199,8 @@ class PedidoConfig(BaseModel):
     tema: str | None = None
     canal_atualizacao: Literal["estavel", "beta"] | None = None
     usar_agente: bool | None = None
-    auto_otimizar: bool | None = None  # otimiza sozinho ao conectar (no máximo 1x por dia por celular)
+    auto_otimizar: bool | None = None
+    vigiar: bool | None = None  # vigia contínuo enquanto conectado
     dias_retorno: int | None = Field(default=None, ge=0, le=365)  # 0 = sem lembrete de revisão
     contato_loja: str | None = Field(default=None, max_length=90)  # sai no rodapé do laudo
 
@@ -435,6 +436,8 @@ class Aparelhos:
         self.parar = threading.Event()
         self.pausa = threading.Event()  # modo mouse OTG: deixa a porta USB livre para o scrcpy
         self.ao_conectar: Any = None  # chamado (em outra thread) quando um aparelho fica pronto
+        from celscan.acoes.vigia import Vigia
+        self.vigia = Vigia(gerenciador.publicar, lambda s: gerenciador.ocupado(s) is not None)
 
     def atualizar(self, pares: list[tuple[str, str]]) -> None:
         novos = {}
@@ -478,6 +481,13 @@ class Aparelhos:
         from celscan.acoes import desenvolvedor
         def vistos() -> list[str] | None:
             return None if self.pausa.is_set() else list(self.lista)
+
+        # vigia contínuo: avisa na hora app novo, acessibilidade ligada, admin novo e anúncio por cima
+        def prontos() -> list[str]:
+            return [] if self.pausa.is_set() else [s for s, i in self.lista.items() if i.get("estado") == "device"]
+        threading.Thread(target=self.vigia.laco, args=(prontos, self.parar,
+                                                       lambda: preferencias.ler().get("vigiar", True)),
+                         name="celscan-vigia", daemon=True).start()
         threading.Thread(target=desenvolvedor.vigiar, args=(vistos, self.parar), name="celscan-sem-fio",
                          daemon=True).start()
 
@@ -812,7 +822,7 @@ def criar_app(token: str | None = None, observar: bool = True) -> FastAPI:
                 "tema": c.get("tema", "sistema"), "pasta_dados": str(config.DIR),
                 "canal_atualizacao": c.get("canal_atualizacao", "beta"),
                 "usar_agente": preferencias.usar_agente(), "agente_disponivel": agente.disponivel(),
-                "auto_otimizar": bool(c.get("auto_otimizar")),
+                "auto_otimizar": bool(c.get("auto_otimizar")), "vigiar": bool(c.get("vigiar", True)),
                 "dias_retorno": int(c.get("dias_retorno", balcao.DIAS_RETORNO)),
                 "contato_loja": c.get("contato_loja") or "",
                 "abusech_chave": f"…{ab[-4:]}" if (ab := preferencias.chave_abusech()) else None}
@@ -1388,6 +1398,10 @@ def criar_app(token: str | None = None, observar: bool = True) -> FastAPI:
             pass
 
     aparelhos.ao_conectar = auto_otimizar
+
+    @app.get("/api/vigia")
+    def vigia_alertas(serial: str) -> dict[str, Any]:
+        return {"alertas": aparelhos.vigia.lista(serial), "ligado": bool(preferencias.ler().get("vigiar", True))}
 
     # ---- modo desenvolvedor e conexão sem fio estável
     @app.get("/api/desenvolvedor/passos")

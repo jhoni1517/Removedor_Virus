@@ -8,7 +8,7 @@ import { PainelFlagrante } from "./Flagrante";
 import { PainelBateria, PainelEspaco } from "./Gastos";
 import { MonitorJogo } from "./Monitor";
 import { EmAndamento, ProgressoTarefa, useUltimaTarefa } from "./Andamento";
-import { PainelAtalhos, PainelGolpe, PainelGuia, PainelPerfis, PainelPontos, PainelPrivacidade } from "./Extras";
+import { PainelAtalhos, PainelGolpe, PainelGuia, PainelPerfis, PainelPontos, PainelPrivacidade, PainelVigia } from "./Extras";
 import { num } from "../nomes";
 import { Barra, Botao, Cartao, corNota, Miniatura, nomeApp, Titulo } from "../ui";
 
@@ -1191,6 +1191,7 @@ export default function Turbo() {
           <PainelEspaco serial={d.serial} />
         </>)}
         {secao === "seguranca" && (<>
+          <PainelVigia serial={d.serial} />
           <PainelPrivacidade serial={d.serial} />
           <PainelGolpe serial={d.serial} />
           <PainelFlagrante serial={d.serial} />

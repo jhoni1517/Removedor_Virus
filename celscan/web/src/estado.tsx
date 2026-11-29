@@ -72,6 +72,7 @@ export function ProvedorApp({ children }: { children: ReactNode }) {
 
   const wsAberto = useRef(false);
   const buscando = useRef<Set<string>>(new Set());
+  const avisarRef = useRef<((a: { tipo: "ok" | "erro" | "info"; texto: string; duracao?: number }) => void) | null>(null);
 
   const recarregar = useCallback(async () => {
     try {
@@ -133,6 +134,10 @@ export function ProvedorApp({ children }: { children: ReactNode }) {
           setTarefas((t) => limitar({ ...t, [msg.tarefa.id]: msg.tarefa }));
         } else if (msg.tipo === "progresso") {
           setTarefas((t) => (t[msg.tarefa] ? { ...t, [msg.tarefa]: { ...t[msg.tarefa], progresso: msg.evento } } : t));
+        } else if (msg.tipo === "alerta") {
+          // vigia contínuo: aparece na hora, em qualquer tela
+          const a = msg.alerta as { nivel: string; texto: string };
+          avisarRef.current?.({ tipo: a.nivel === "BAIXO" ? "info" : "erro", duracao: a.nivel === "ALTO" ? 20000 : 9000, texto: `Vigia: ${a.texto}` });
         }
       };
       ws.onclose = () => {
@@ -205,6 +210,7 @@ export function ProvedorApp({ children }: { children: ReactNode }) {
     },
     [fecharAviso],
   );
+  avisarRef.current = avisar;
 
   return (
     <Ctx.Provider

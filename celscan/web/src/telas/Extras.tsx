@@ -270,3 +270,34 @@ export function PainelAtalhos({ serial, compacto = false }: { serial: string; co
     </Cartao>
   );
 }
+
+/* ---------------------------------------------------------------- vigia contínuo */
+interface AlertaVigia { nivel: string; tipo: string; pacote: string; texto: string; quando: number }
+
+export function PainelVigia({ serial }: { serial: string }) {
+  const { tarefas } = useApp();
+  const [r, setR] = useState<{ alertas: AlertaVigia[]; ligado: boolean } | null>(null);
+  useEffect(() => {
+    const ler = () => api<{ alertas: AlertaVigia[]; ligado: boolean }>(`/vigia?serial=${q(serial)}`).then(setR).catch(() => undefined);
+    ler();
+    const id = window.setInterval(ler, 15000);
+    return () => window.clearInterval(id);
+  }, [serial, tarefas]);
+  if (!r) return null;
+  return (
+    <Cartao className="p-5">
+      <Cab icone={<ShieldAlert size={18} aria-hidden />} titulo={`Vigia contínuo ${r.ligado ? "· ligado" : "· desligado"}`}>
+        Enquanto o celular está conectado, o CelScan confere a cada 30 s: app novo instalado, acessibilidade ou leitor de notificações ligado, administrador novo e anúncio por cima de outro app. Avisa na hora em qualquer tela.{r.ligado ? "" : " Ligue em Configurações."}
+      </Cab>
+      {r.alertas.length === 0
+        ? <p className="mt-3 text-sm text-ok">Nada suspeito desde que o celular conectou.</p>
+        : (
+          <ul className="mt-3 space-y-1 text-sm">
+            {r.alertas.map((a, i) => (
+              <li key={i}><span className={a.nivel === "ALTO" ? "text-perigo" : a.nivel === "MÉDIO" ? "text-atencao" : "text-fraco"}>{a.nivel}</span> <span className="text-fraco">{new Date(a.quando * 1000).toLocaleTimeString("pt-BR")}</span> · {a.texto}</li>
+            ))}
+          </ul>
+        )}
+    </Cartao>
+  );
+}
