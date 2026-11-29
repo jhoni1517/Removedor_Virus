@@ -245,3 +245,24 @@ def test_essencial_e_perigoso():
         assert sistema.tirar(Protegido(), "com.x.y")["resultado"] == "precisa_confirmar"
     finally:
         mp.undo()
+
+
+def test_pular_etapa_vai_para_a_proxima(monkeypatch):
+    from celscan.acoes import turbo
+
+    monkeypatch.setattr(destravar, "diagnostico", lambda ap, *a, **k: {"problemas": [], "bons": []})
+
+    class Cel:
+        serial = "PULA"
+        low = "1"
+
+        def sh(self, cmd, timeout=120, erro=False):
+            if cmd == "settings get global low_power":
+                return self.low
+            if cmd == "settings put global low_power 0":
+                turbo.pular_etapa("PULA")  # o técnico clicou "Pular" durante a etapa
+            return ""
+
+    r = turbo.aplicar_receita(Cel(), ["economia_off"])
+    assert r["etapas"][0]["pulada"] and not r["etapas"][0]["ok"]
+    assert not turbo.pular_etapa("NINGUEM")

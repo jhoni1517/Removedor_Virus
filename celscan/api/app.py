@@ -791,6 +791,14 @@ def criar_app(token: str | None = None, observar: bool = True) -> FastAPI:
             raise HTTPException(404, "Tarefa não encontrada")
         return t.publico()
 
+    @app.post("/api/tarefas/{ident}/pular")
+    def tarefa_pular(ident: str) -> dict[str, Any]:
+        t = tarefas.obter(ident)
+        serial = getattr(t, "serial", None) if t else None
+        if not serial or not turbo.pular_etapa(serial):
+            raise HTTPException(404, "Nada para pular agora.")
+        return {"ok": True}
+
     @app.post("/api/tarefas/{ident}/cancelar")
     def cancelar_tarefa(ident: str) -> dict[str, bool]:
         return {"cancelando": tarefas.cancelar(ident)}

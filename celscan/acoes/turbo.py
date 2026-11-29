@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import re
 import shlex
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -1282,12 +1283,36 @@ def _resumo_remocao(r: dict[str, Any], faxina) -> str:
     return txt
 
 
-def _aplicar_etapas(ap, ids: list[str], progresso: Progresso, cancelar) -> dict[str, Any]:
+class _Ou:
+    """'Parar' para os laços longos: cancelar a tarefa inteira OU pular só a etapa atual."""
+
+    def __init__(self, *eventos):
+        self.eventos = [e for e in eventos if e is not None]
+
+    def is_set(self) -> bool:
+        return any(e.is_set() for e in self.eventos)
+
+
+PULAR: dict[str, threading.Event] = {}  # serial -> "pular a etapa atual" (botão na barra de andamento)
+
+
+def pular_etapa(serial: str) -> bool:
+    ev = PULAR.get(serial)
+    if ev is None:
+        return False
+    ev.set()
+    return True
+
+
+def _aplicar_etapas(ap, ids: list[str], progresso: Progresso, cancelar_tudo) -> dict[str, Any]:
     ids = [i for i in dict.fromkeys(ids) if i != "aviso_calor"]
     feitos, desfazer_ids = [], []
+    pular = PULAR.setdefault(getattr(ap, "serial", "") or "?", threading.Event())
+    cancelar = _Ou(cancelar_tudo, pular)
     for n, ident in enumerate(ids, 1):
-        if cancelar is not None and cancelar.is_set():
+        if cancelar_tudo is not None and cancelar_tudo.is_set():
             break
+        pular.clear()
         if progresso:
             progresso({"etapa": "receita", "descricao": NOMES_ETAPA.get(ident, ident), "detalhe":
                        f"etapa {n} de {len(ids)}", "atual": n - 1, "total": len(ids),
@@ -1369,6 +1394,11 @@ def _aplicar_etapas(ap, ids: list[str], progresso: Progresso, cancelar) -> dict[
                     desfazer_ids.append(r["desfazer_id"])
         except (AdbErro, ValueError) as e:
             feitos.append({"id": ident, "ok": False, "erro": str(e)[:150], "detalhe": str(e)[:150]})
+            continue
+        if pular.is_set():
+            feitos.append({"id": ident, "ok": False, "detalhe": "pulada por você (o que já tinha sido feito fica)",
+                           "pulada": True})
+            pular.clear()
             continue
         feitos.append({"id": ident, "ok": ok, "detalhe": detalhe})
     return {"etapas": feitos, "desfazer_ids": desfazer_ids}

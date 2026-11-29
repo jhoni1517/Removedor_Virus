@@ -1,6 +1,6 @@
 import { Loader2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { Tarefa } from "../api";
+import { api, type Tarefa } from "../api";
 import { useApp } from "../estado";
 
 /** Nome amigável de cada operação que roda no celular. */
@@ -54,6 +54,13 @@ export function ProgressoTarefa({ tarefa }: { tarefa: Tarefa }) {
         {pct != null
           ? <div className="andamento-cheio" style={{ width: `${pct}%` }} />
           : <div className="andamento-cheio andamento-indeterminado" />}
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-fraco">
+        <span className="numeros">nesta etapa há {tempo(Math.max(0, seg - marco.current.seg))}</span>
+        {tarefa.tipo === "turbo_receita" && (
+          <button className="text-destaque underline" onClick={() => api(`/tarefas/${tarefa.id}/pular`, { corpo: {} }).catch(() => undefined)}>Pular esta etapa</button>
+        )}
+        <button className="text-fraco underline" onClick={() => { if (window.confirm("Parar esta operação? O que já foi feito fica (e desfaz no Histórico).")) api(`/tarefas/${tarefa.id}/cancelar`, { corpo: {} }).catch(() => undefined); }}>Parar</button>
       </div>
       {total != null && total > 1 && total <= 8 && (
         <ol className="mt-3 flex gap-1.5" aria-hidden>
