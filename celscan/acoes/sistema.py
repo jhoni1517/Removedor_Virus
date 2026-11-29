@@ -106,7 +106,7 @@ def neutralizar(ap, pkg: str, pausar: bool = False) -> dict[str, Any]:
     if balde:
         if balde != "restricted":
             ap.sh(f"am set-standby-bucket {pkg} restricted", erro=True)
-        (feitos if turbo.balde(ap, pkg) == "restricted" else falhas).append("balde restrito")
+        (feitos if turbo.balde(ap, pkg) == "restricted" else falhas).append("marcado como pouco usado (roda o mínimo)")
     if uid:
         ap.sh(f"cmd netpolicy add restrict-background-blacklist {uid}", erro=True)
         lista = ap.sh("cmd netpolicy list restrict-background-blacklist", erro=True)

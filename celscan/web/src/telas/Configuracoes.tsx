@@ -268,6 +268,13 @@ export default function Configuracoes() {
               style={{ fontSize: `${e * 0.875}rem` }}>A</button>
           ))}
         </div>
+        <label className="mt-3 flex items-center gap-2 text-sm">
+          <input type="checkbox" defaultChecked={document.documentElement.dataset.compacto === "1"} onChange={(e) => {
+            document.documentElement.dataset.compacto = e.target.checked ? "1" : "0";
+            try { localStorage.setItem("celscan-compacto", e.target.checked ? "1" : "0"); } catch { /* sem storage */ }
+          }} />
+          Modo compacto (menos espaço entre os cartões; atalho Alt+M). Aperte <kbd className="font-mono">?</kbd> para ver todos os atalhos.
+        </label>
       </Cartao>
 
       {cfg?.agente_disponivel && (

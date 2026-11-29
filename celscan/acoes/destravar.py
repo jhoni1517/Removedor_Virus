@@ -270,7 +270,7 @@ def destravar_app(ap, pkg: str, compilar: bool = True) -> dict[str, Any]:
         ap.sh(f"am set-standby-bucket {pkg} active")
         desfazer.append({"tipo": "cmd", "desfazer": f"am set-standby-bucket {pkg} {anterior}",
                          "descricao": f"{pkg} de volta ao balde '{anterior}'"})
-        feitos.append(f"saiu do balde '{anterior}' (o Android segurava o app)")
+        feitos.append("o Android parou de segurar o app (estava marcado como pouco usado)")
     if pkg not in ap.sh("dumpsys deviceidle whitelist"):
         out = ap.sh(f"cmd deviceidle whitelist +{pkg}", erro=True)
         if "Added" in out or pkg in ap.sh("dumpsys deviceidle whitelist"):

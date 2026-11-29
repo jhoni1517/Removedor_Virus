@@ -9,6 +9,35 @@ Base: a v3 está sólida e testada (ver `AUDITORIA.md`). O salto para o Studio �
 (funções ❌ da auditoria). **Nada do que existe será jogado fora**: `core/analise/acoes` viram os
 plugins do motor; as telas React migram de pywebview para Tauri.
 
+## Beta 3.9.0b1 (29/11/2026) — "quero tudo": as 12 recomendações + modo desenvolvedor direto
+
+- **Modo desenvolvedor direto** (pedido do Jhoni): faixa no topo do Otimizar e aba Técnico abre no celular as
+  Opções do desenvolvedor (ou "Sobre o telefone", ou Depuração sem fio), liga as Opções do desenvolvedor e a tela
+  acesa no carregador. Alt+D abre no primeiro celular conectado. A PRIMEIRA vez (sem depuração USB) o PC não
+  alcança o celular: os 7 toques continuam manuais, com o caminho por marca na tela de conexão.
+1. Tutorial em vídeo: substituído pelos atalhos que abrem a tela certa no próprio celular (gravar o HyperOS de cada
+   versão envelheceria rápido; abrir direto resolve o "onde fica isso").
+2. **Sem fio estável**: "Deixar sem fio" (adb tcpip 5555 + conecta pelo IP, guarda o endereço) e vigia que
+   reconecta sozinho a cada 20 s (endereços guardados + celulares pareados anunciando _adb-tls-connect).
+3. **Barra de andamento**: tempo na etapa atual, "Pular esta etapa" (otimização) e "Parar".
+4. **Vigia contínuo**: app novo (de fora da loja = ALTO), acessibilidade/leitor de notificações/admin ligados e
+   anúncio por cima de outro app, com aviso na hora em qualquer tela. Configurações: liga/desliga.
+5. **WhatsApp**: quanto ocupa cada tipo (fotos, vídeos, áudios, voz, documentos, figurinhas, GIFs, status) e
+   quanto tem mais de 3 meses / 1 ano; apaga por tipo + idade com cópia no PC.
+6. **Formatar sem perder nada** (Recuperar arquivos): guarda arquivos + APKs dos apps (com splits) + contatos
+   (.vcf) e devolve cada arquivo na mesma pasta (mapa_celular.json), reinstala os apps e abre a importação dos
+   contatos.
+7. **Teste de bateria real**: N minutos de uso sem carregar (pelo Wi-Fi): mA médio, % por hora, autonomia e
+   capacidade real estimada.
+8. **Atualização automática de verdade**: o CI agora publica Release a cada envio para main/melhorias-v3.3 (antes
+   só com tag — o programa instalado nunca via as versões novas) + opção "Atualizar sozinho".
+9. **Marca da loja nos PDFs**: logo, nome e termo de garantia no laudo e no relatório de otimização (QR de
+   autenticidade continua).
+10. **Painel do dia**: além de atendimentos/faturamento/tempo médio, "Hoje nos celulares" (celulares, verificações,
+    com ameaça, otimizações, ações).
+11. **Atalhos e modo compacto**: Alt+D, Alt+M (compacto), Alt+V (vários celulares); opção em Configurações.
+12. **Textos**: termos técnicos trocados por português simples (balde, ART, TRIM, ADB no editor).
+
 ## Beta 3.8.0b1 (29/11/2026) — itens 3 a 9 das recomendações (1 e 2 descartados pelo Jhoni; 10 = Shizuku, fase própria)
 
 3. **Ponto de restauração**: foto do que o CelScan mexe (configurações dos ajustes, DNS, Play Protect, animações,

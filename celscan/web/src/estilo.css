@@ -547,3 +547,11 @@ h3 { font-stretch: 108%; }
 @keyframes brilho { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 @keyframes deslizar { 0% { transform: translateX(-110%); } 100% { transform: translateX(310%); } }
 @media (prefers-reduced-motion: reduce) { .andamento-cheio::after, .andamento-indeterminado { animation: none; } }
+
+/* ---- modo compacto (Alt+M ou Configurações): mais coisa na tela para quem atende vários celulares */
+:root[data-compacto="1"] .p-5 { padding: .75rem 1rem; }
+:root[data-compacto="1"] .p-8 { padding: 1rem 1.25rem; }
+:root[data-compacto="1"] .space-y-6 > :not([hidden]) ~ :not([hidden]) { margin-top: .75rem; }
+:root[data-compacto="1"] .mt-3 { margin-top: .5rem; }
+:root[data-compacto="1"] .mt-4 { margin-top: .6rem; }
+:root[data-compacto="1"] .mt-6 { margin-top: .9rem; }

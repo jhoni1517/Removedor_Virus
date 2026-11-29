@@ -784,8 +784,8 @@ function PainelRede({ d }: { d: Dispositivo }) {
 /* ---------------------------------------------------------------- manutenção */
 const MANUT: [string, string, string][] = [
   ["dexopt", "Manutenção antecipada", "A faxina de compilação que o Android faria de madrugada."],
-  ["art_cleanup", "Faxina do ART", "Apaga código compilado que sobrou de apps antigos (Android 14+)."],
-  ["armazenamento", "Armazenamento rápido", "Manutenção (TRIM): grava mais rápido em celular cheio."],
+  ["art_cleanup", "Limpar código velho", "Apaga a otimização que sobrou de apps já desinstalados ou atualizados (Android 14+)."],
+  ["armazenamento", "Armazenamento rápido", "Manutenção da memória interna: volta a gravar rápido em celular cheio."],
   ["cache", "Limpar cache geral", "Apaga o cache de todos os apps."],
 ];
 
@@ -836,7 +836,7 @@ function PainelEditor({ d }: { d: Dispositivo }) {
   return (
     <Cartao className="p-5">
       <Cabeca icone={<Settings2 size={18} aria-hidden />} titulo="Editor de configurações (técnico)">
-        Lê e edita as configurações system, secure e global do Android. Todo valor original fica guardado para desfazer. Opções que derrubam o ADB ficam bloqueadas.
+        Lê e edita as configurações system, secure e global do Android. Todo valor original fica guardado para desfazer. Opções que derrubariam a conexão com o PC ficam bloqueadas.
       </Cabeca>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Escolha rotulo="Grupo" opcoes={[["global", "global"], ["system", "system"], ["secure", "secure"]]} valor={ns} mudar={setNs} />
@@ -1077,7 +1077,7 @@ const NOMES_ETAPAS: Record<string, string> = {
   destravar_video: "Destravar apps de vídeo", dns_anuncios: "Bloqueio de anúncios (DNS)", esquecidos: "Apps esquecidos dormindo",
   fantasmas: "Fim dos processos fantasmas", mais_processos: "Mais apps abertos", menos_processos: "Menos apps escondidos",
   xiaomi_interface_leve: "Interface leve (Xiaomi)", animacoes_rapidas: "Animações rápidas", congelador: "Congelador de apps",
-  armazenamento: "Armazenamento rápido", art_cleanup: "Faxina do ART", cache: "Limpeza de cache",
+  armazenamento: "Armazenamento rápido", art_cleanup: "Limpar código velho", cache: "Limpeza de cache",
 };
 
 /* ---------------------------------------------------------------- destravar um app */

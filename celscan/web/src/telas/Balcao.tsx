@@ -13,7 +13,7 @@ interface Periodo { atendimentos: number; entregues: number; faturamento: number
   por_servico: { nome: string; qtd: number; valor: number }[] }
 interface Retorno { id: number; cliente?: string | null; aparelho?: string | null; retorno_em: string; atrasado: boolean; whatsapp: string | null; mensagem: string }
 interface AmeacaMes { pacote: string; nome: string; vezes: number; ameaca: string | null; motivo: string | null }
-interface Painel { dia: Periodo; mes: Periodo; por_status: Record<string, number>; retornos?: Retorno[]; ameacas_mes?: AmeacaMes[] }
+interface Painel { dia: Periodo; mes: Periodo; por_status: Record<string, number>; retornos?: Retorno[]; ameacas_mes?: AmeacaMes[]; celulares_hoje?: { celulares: number; verificacoes: number; com_ameaca: number; acoes: number; otimizacoes: number } }
 
 const COLUNAS: [string, string][] = [["aguardando", "Aguardando"], ["analisando", "Analisando"], ["pronto", "Pronto"], ["entregue", "Entregue"]];
 const real = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -194,6 +194,18 @@ export default function Balcao() {
                   </li>
                 ))}
               </ul>
+            </div>
+          )}
+          {painel.celulares_hoje && (
+            <div className="mt-6">
+              <p className="font-semibold">Hoje nos celulares</p>
+              <div className="mt-2 grid grid-cols-2 gap-2 text-sm sm:grid-cols-5">
+                {([["Celulares", painel.celulares_hoje.celulares], ["Verificações", painel.celulares_hoje.verificacoes],
+                  ["Com ameaça", painel.celulares_hoje.com_ameaca], ["Otimizações", painel.celulares_hoje.otimizacoes],
+                  ["Ações feitas", painel.celulares_hoje.acoes]] as [string, number][]).map(([n, v]) => (
+                  <div key={n} className="rounded-md border border-linha p-3"><p className="numeros text-xl font-semibold">{v}</p><p className="text-fraco">{n}</p></div>
+                ))}
+              </div>
             </div>
           )}
           {(painel.ameacas_mes?.length ?? 0) > 0 && (

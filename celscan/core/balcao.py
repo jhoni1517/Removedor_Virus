@@ -161,9 +161,36 @@ def painel(con: sqlite3.Connection, agora: datetime | None = None) -> dict[str, 
 
     abertas = {s: con.execute("SELECT COUNT(*) FROM ordens WHERE status=?", (s,)).fetchone()[0] for s in STATUS}
     from celscan.core import db
-    return {"dia": periodo(dia), "mes": periodo(mes), "por_status": abertas,
+    return {"dia": periodo(dia), "mes": periodo(mes), "por_status": abertas, "celulares_hoje": hoje(con, dia),
             "retornos": retornos(con, agora),
             "ameacas_mes": db.ameacas_frequentes(con, agora.strftime("%Y-%m-01"))}
+
+
+def hoje(con: sqlite3.Connection, dia: str) -> dict[str, Any]:
+    """Trabalho feito nos celulares hoje (com ou sem ordem de serviço)."""
+    import json as _json
+
+    from celscan import config
+
+    def um(sql: str) -> int:
+        try:
+            return int(con.execute(sql, (dia,)).fetchone()[0] or 0)
+        except sqlite3.Error:
+            return 0
+    otim = 0
+    pasta = config.DIR / "otimizacoes"
+    if pasta.is_dir():
+        for arq in pasta.glob("*.json"):
+            try:
+                if datetime.fromtimestamp(_json.loads(arq.read_text(encoding="utf-8"))["data"]).strftime(
+                        "%Y-%m-%d") == dia:
+                    otim += 1
+            except (OSError, ValueError, KeyError):
+                continue
+    return {"celulares": um("SELECT COUNT(DISTINCT serial) FROM varreduras WHERE substr(data,1,10) = ?"),
+            "verificacoes": um("SELECT COUNT(*) FROM varreduras WHERE substr(data,1,10) = ?"),
+            "com_ameaca": um("SELECT COUNT(*) FROM varreduras WHERE substr(data,1,10) = ? AND apps_risco > 0"),
+            "acoes": um("SELECT COUNT(*) FROM acoes WHERE substr(data,1,10) = ?"), "otimizacoes": otim}
 
 
 def retornos(con: sqlite3.Connection, agora: datetime | None = None, dias: int = 7) -> list[dict[str, Any]]:

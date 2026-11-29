@@ -1,5 +1,5 @@
 import { ClipboardList, FileSearch, Gauge, ScanLine, Settings, Smartphone } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, obterVarredura, type Tarefa, type Varredura } from "./api";
 import ModoCliente from "./telas/ModoCliente";
 import { useApp } from "./estado";
@@ -20,6 +20,8 @@ import { Avisos } from "./ui";
 const ATALHOS: [string, string][] = [
   ["Alt + 1…5", "Trocar de seção"], ["Ctrl + K", "Procurar um app no resultado"], ["Ctrl + Enter", "Iniciar a varredura"], ["?", "Mostrar esta lista"],
   ["Esc", "Fechar janelas e diálogos"], ["Tab / Shift + Tab", "Andar pelos botões"],
+  ["Alt + D", "Abrir as Opções do desenvolvedor no celular"], ["Alt + M", "Modo compacto liga/desliga"],
+  ["Alt + V", "Vários celulares (balcão)"],
 ];
 
 function Atalhos({ fechar }: { fechar: () => void }) {
@@ -163,6 +165,9 @@ function Passos({ fluxo }: { fluxo: Fluxo }) {
 
 export default function App() {
   const { estado, online, dispositivos, avisar, erroBackend, modelo, mudarModelo } = useApp();
+  const dispositivosRef = useRef(dispositivos);
+  dispositivosRef.current = dispositivos;
+  useEffect(() => { try { document.documentElement.dataset.compacto = localStorage.getItem("celscan-compacto") ?? "0"; } catch { /* nada */ } }, []);
   const [secao, setSecaoBruta] = useState<Secao>("varredura");
   const [abas, setAbas] = useState<Record<string, string>>({ otimizar: "turbo", recuperar: "apagados", atendimentos: "balcao" });
   const setSecao = useCallback((s: Secao) => setSecaoBruta(s), []);
@@ -178,6 +183,20 @@ export default function App() {
       const digitando = alvo && (alvo.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(alvo.tagName));
       if (e.key === "?" && !digitando && !e.ctrlKey && !e.altKey) { e.preventDefault(); setAtalhos(true); return; }
       if (!e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (k === "m") {
+        e.preventDefault();
+        const ligado = document.documentElement.dataset.compacto !== "1";
+        document.documentElement.dataset.compacto = ligado ? "1" : "0";
+        try { localStorage.setItem("celscan-compacto", ligado ? "1" : "0"); } catch { /* sem storage */ }
+        return;
+      }
+      if (k === "d") {
+        const d = dispositivosRef.current.find((x) => x.estado === "device");
+        if (d) { e.preventDefault(); api("/desenvolvedor/abrir", { corpo: { serial: d.serial, tela: "desenvolvedor" } }).catch(() => undefined); }
+        return;
+      }
+      if (k === "v") { e.preventDefault(); setSecao("atendimentos"); setAbas((a) => ({ ...a, atendimentos: "fila" })); return; }
       const i = Number(e.key) - 1;
       if (SECOES[i]) { e.preventDefault(); setSecao(SECOES[i].id); }
     };
