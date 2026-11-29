@@ -65,7 +65,7 @@ function SomAoTerminar() {
   );
 }
 
-interface Config { chave_virustotal: string | null; offline: boolean; tema: string; pasta_dados: string; canal_atualizacao: string; usar_agente: boolean; agente_disponivel: boolean; auto_otimizar?: boolean; vigiar?: boolean; dias_retorno: number; contato_loja: string; abusech_chave?: string | null }
+interface Config { chave_virustotal: string | null; offline: boolean; tema: string; pasta_dados: string; canal_atualizacao: string; usar_agente: boolean; agente_disponivel: boolean; auto_otimizar?: boolean; vigiar?: boolean; atualizar_sozinho?: boolean; dias_retorno: number; contato_loja: string; nome_loja?: string; garantia?: string; tem_logo?: boolean; abusech_chave?: string | null }
 
 
 interface ResumoAssin { baixadas: number; proprias: number; idade_h: number | null; tem_chave: boolean }
@@ -301,6 +301,35 @@ export default function Configuracoes() {
       )}
 
       <Cartao className="p-5">
+        <h2 className="font-semibold">Marca da loja nos PDFs</h2>
+        <p className="mt-1 text-sm text-fraco">Logo e nome no topo do laudo e do relatório de otimização; garantia no fim. O QR code de autenticidade continua em todo laudo.</p>
+        <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+          <label className="cursor-pointer text-destaque underline">{cfg?.tem_logo ? "Trocar o logo" : "Enviar logo (PNG/JPG)"}
+            <input type="file" accept="image/png,image/jpeg" className="hidden" onChange={async (e) => {
+              const f = e.target.files?.[0]; e.target.value = "";
+              if (!f) return;
+              const dados = await new Promise<string>((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.readAsDataURL(f); });
+              try { await api("/loja/logo", { corpo: { imagem: dados } }); avisar({ tipo: "ok", texto: "Logo salvo." }); setCfg(await api<Config>("/config")); }
+              catch (x) { avisar({ tipo: "erro", texto: (x as Error).message }); }
+            }} />
+          </label>
+          {cfg?.tem_logo && <button className="text-fraco underline" onClick={async () => { await api("/loja/logo", { metodo: "DELETE" }); setCfg(await api<Config>("/config")); }}>Tirar o logo</button>}
+        </div>
+        <form className="mt-3 space-y-2" onSubmit={(e) => {
+          e.preventDefault();
+          const f = e.currentTarget.elements;
+          salvar({ nome_loja: (f.namedItem("nome_loja") as HTMLInputElement).value.trim(), garantia: (f.namedItem("garantia") as HTMLTextAreaElement).value.trim() });
+        }}>
+          <input name="nome_loja" maxLength={60} defaultValue={cfg?.nome_loja ?? ""} key={`n${cfg?.nome_loja ?? ""}`} placeholder="Nome da loja" aria-label="Nome da loja"
+            className="w-full rounded-md border border-linha bg-superficie-2 px-3 py-2 text-sm" />
+          <textarea name="garantia" maxLength={600} rows={2} defaultValue={cfg?.garantia ?? ""} key={`g${cfg?.garantia ?? ""}`} aria-label="Termo de garantia"
+            placeholder="Ex.: 30 dias de garantia na limpeza e otimização. Não cobre apps instalados depois do atendimento."
+            className="w-full rounded-md border border-linha bg-superficie-2 px-3 py-2 text-sm" />
+          <Botao type="submit">Salvar nome e garantia</Botao>
+        </form>
+      </Cartao>
+
+      <Cartao className="p-5">
         <h2 className="font-semibold">Contato da loja no laudo</h2>
         <p className="mt-1 text-sm text-fraco">Sai no rodapé de cada página do laudo em PDF (ex.: nome, WhatsApp e endereço).</p>
         <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => {
@@ -336,6 +365,12 @@ export default function Configuracoes() {
               className={`rounded-full border px-3 py-1 text-sm ${(cfg?.canal_atualizacao ?? "beta") === k ? "border-destaque bg-destaque-suave text-destaque" : "border-linha hover:bg-superficie-2"}`}>{nome}</button>
           ))}
         </div>
+              <label className="mt-3 flex items-start gap-3 text-sm">
+          <input type="checkbox" className="mt-1 h-4 w-4 accent-[var(--destaque)]" checked={!!cfg?.atualizar_sozinho}
+            onChange={(e) => salvar({ atualizar_sozinho: e.target.checked })} />
+          <span>Atualizar sozinho: ao abrir o CelScan, baixa e instala a versão nova (confere o SHA-256) — nunca no meio
+            de uma verificação, backup ou remoção.</span>
+        </label>
       </Cartao>
 
       <Confiaveis />

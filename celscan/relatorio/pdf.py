@@ -103,8 +103,32 @@ def _cor_nota(n: int) -> colors.Color:
     return VERDE if n >= 70 else AMBAR if n >= 50 else VERMELHO
 
 
+def logo_loja(altura: float):
+    """Logo da loja (Configurações) para o topo dos PDFs; None se não houver."""
+    from celscan import config
+    arq = config.DIR / "logo_loja.png"
+    if not arq.exists():
+        return None
+    try:
+        from PIL import Image as PILImage
+        from reportlab.platypus import Image as RLImage
+        with PILImage.open(arq) as im:
+            proporcao = im.width / max(1, im.height)
+        return RLImage(str(arq), width=min(altura * proporcao, 60 * mm), height=altura)
+    except Exception:
+        return None
+
+
+def marca_loja() -> tuple[str, str]:
+    """(nome da loja, termo de garantia) das Configurações."""
+    from celscan.core import preferencias
+    c = preferencias.ler()
+    return str(c.get("nome_loja") or "").strip()[:60], str(c.get("garantia") or "").strip()[:600]
+
+
 def _cabecalho(meta: dict, retrato: dict, e: dict, versao: str, loja: str | None) -> list:
     ap = retrato.get("aparelho", {})
+    loja = loja or marca_loja()[0] or None
     data = datetime.fromisoformat(meta["data"]).strftime("%d/%m/%Y às %H:%M")
     titulo = {"tecnico": "Laudo técnico de segurança do celular",
               "seminovo": "Laudo de seminovo: condições do aparelho"}.get(versao, "Laudo de segurança do celular")
@@ -115,6 +139,9 @@ def _cabecalho(meta: dict, retrato: dict, e: dict, versao: str, loja: str | None
                      [Paragraph(f'<font color="{cor.hexval()}">{_t(meta["veredito"])}</font>', e["rotulo"])]],
                     colWidths=[38 * mm], rowHeights=[13 * mm, 7 * mm])
     carimbo.setStyle(TableStyle([("BOX", (0, 0), (-1, -1), 2, cor), ("VALIGN", (0, 0), (-1, -1), "MIDDLE")]))
+    logo = logo_loja(14 * mm)
+    if logo is not None:
+        esquerda = [logo, Spacer(1, 3), *esquerda]
     topo = Table([[esquerda, carimbo]], colWidths=[132 * mm, 40 * mm])
     topo.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LINEBELOW", (0, 0), (-1, 0), 0.5, LINHA),
                               ("BOTTOMPADDING", (0, 0), (-1, -1), 8)]))
@@ -433,6 +460,9 @@ def _finalizar(historia: list, meta: dict, h: str, codigo: str, e: dict, retrato
     ]]], colWidths=[36 * mm, 136 * mm])
     rodape.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LINEABOVE", (0, 0), (-1, 0), 0.5, LINHA),
                                 ("TOPPADDING", (0, 0), (-1, -1), 8)]))
+    garantia = marca_loja()[1]
+    if garantia:
+        historia += [Spacer(1, 8), Paragraph(f"<b>Garantia do serviço:</b> {_t(garantia)}", e["fraco"])]
     historia += [Spacer(1, 12), KeepTogether([rodape])]
 
     from celscan.core import preferencias

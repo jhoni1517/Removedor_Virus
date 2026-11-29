@@ -115,12 +115,21 @@ function Marca() {
 
 function AvisoAtualizacao() {
   const { esperar, avisar } = useApp();
-  const [info, setInfo] = useState<{ disponivel: boolean; versao?: string; tamanho_mb?: number; beta?: boolean } | null>(null);
+  const [info, setInfo] = useState<{ disponivel: boolean; versao?: string; tamanho_mb?: number; beta?: boolean; automatica?: boolean } | null>(null);
   const [baixando, setBaixando] = useState(false);
   useEffect(() => {
     const t = setTimeout(() => api<typeof info>("/atualizacao").then(setInfo).catch(() => undefined), 3000);
     return () => clearTimeout(t);
   }, []);
+  const { tarefas } = useApp();
+  const rodando = Object.values(tarefas).some((t) => t.estado === "executando");
+  useEffect(() => {
+    // "Atualizar sozinho" (Configurações): instala ao abrir, mas nunca no meio de uma verificação/backup
+    if (info?.disponivel && info.automatica && !rodando && !baixando) {
+      avisar({ tipo: "info", texto: `Atualizando sozinho para a versão ${info.versao}...`, duracao: 8000 });
+      atualizar();
+    }
+  }, [info?.disponivel, info?.automatica]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!info?.disponivel) return null;
   async function atualizar() {
     setBaixando(true);

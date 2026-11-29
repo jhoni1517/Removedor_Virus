@@ -8,6 +8,7 @@ consegue mandar comandos para o celular pela porta local.
 from __future__ import annotations
 
 import asyncio
+import io
 import json
 import os
 import re
@@ -203,8 +204,11 @@ class PedidoConfig(BaseModel):
     usar_agente: bool | None = None
     auto_otimizar: bool | None = None
     vigiar: bool | None = None  # vigia contínuo enquanto conectado
+    atualizar_sozinho: bool | None = None  # instala a versão nova sozinho ao abrir (se nada estiver rodando)
     dias_retorno: int | None = Field(default=None, ge=0, le=365)  # 0 = sem lembrete de revisão
     contato_loja: str | None = Field(default=None, max_length=90)  # sai no rodapé do laudo
+    nome_loja: str | None = Field(default=None, max_length=60)  # topo do laudo e do relatório
+    garantia: str | None = Field(default=None, max_length=600)  # termo de garantia no fim dos PDFs
 
 
 class PedidoEspelho(BaseModel):
@@ -445,6 +449,10 @@ class PedidoRestaurar(BaseModel):
     arquivos: bool = True
     apps: bool = True
     contatos: bool = True
+
+
+class PedidoLogo(BaseModel):
+    imagem: str = Field(min_length=20, max_length=3_000_000)  # data:image/...;base64,...
 
 
 class PedidoAssinaturas(BaseModel):
@@ -851,8 +859,10 @@ def criar_app(token: str | None = None, observar: bool = True) -> FastAPI:
                 "canal_atualizacao": c.get("canal_atualizacao", "beta"),
                 "usar_agente": preferencias.usar_agente(), "agente_disponivel": agente.disponivel(),
                 "auto_otimizar": bool(c.get("auto_otimizar")), "vigiar": bool(c.get("vigiar", True)),
+                "atualizar_sozinho": bool(c.get("atualizar_sozinho")),
                 "dias_retorno": int(c.get("dias_retorno", balcao.DIAS_RETORNO)),
-                "contato_loja": c.get("contato_loja") or "",
+                "contato_loja": c.get("contato_loja") or "", "nome_loja": c.get("nome_loja") or "",
+                "garantia": c.get("garantia") or "", "tem_logo": (config.DIR / "logo_loja.png").exists(),
                 "abusech_chave": f"…{ab[-4:]}" if (ab := preferencias.chave_abusech()) else None}
 
     @app.put("/api/config")
@@ -1071,8 +1081,9 @@ def criar_app(token: str | None = None, observar: bool = True) -> FastAPI:
         from celscan.core import atualizacao
 
         canal = preferencias.ler().get("canal_atualizacao", "beta")
+        sozinho = bool(preferencias.ler().get("atualizar_sozinho"))
         try:
-            return {"canal": canal, **atualizacao.verificar(canal)}
+            return {"canal": canal, "automatica": sozinho, **atualizacao.verificar(canal)}
         except Exception as e:  # noqa: BLE001 — sem internet etc.: não é erro para o usuário
             return {"canal": canal, "disponivel": False, "motivo": f"não consegui verificar ({e.__class__.__name__})"}
 
@@ -1430,6 +1441,28 @@ def criar_app(token: str | None = None, observar: bool = True) -> FastAPI:
     @app.get("/api/vigia")
     def vigia_alertas(serial: str) -> dict[str, Any]:
         return {"alertas": aparelhos.vigia.lista(serial), "ligado": bool(preferencias.ler().get("vigiar", True))}
+
+    # ---- marca da loja nos PDFs
+    @app.post("/api/loja/logo")
+    def loja_logo(p: PedidoLogo) -> dict[str, Any]:
+        import base64
+
+        from PIL import Image as PILImage
+        try:
+            dados = base64.b64decode(p.imagem.split(",", 1)[-1], validate=False)
+            with PILImage.open(io.BytesIO(dados)) as im:
+                im = im.convert("RGBA")
+                im.thumbnail((600, 240))
+                config.DIR.mkdir(parents=True, exist_ok=True)
+                im.save(config.DIR / "logo_loja.png", "PNG")  # regravado: nunca guarda o arquivo enviado como veio
+        except Exception as e:  # noqa: BLE001
+            raise HTTPException(422, "Imagem inválida (use PNG ou JPG).") from e
+        return {"ok": True}
+
+    @app.delete("/api/loja/logo")
+    def loja_logo_apagar() -> dict[str, Any]:
+        (config.DIR / "logo_loja.png").unlink(missing_ok=True)
+        return {"ok": True}
 
     # ---- modo desenvolvedor e conexão sem fio estável
     @app.get("/api/desenvolvedor/passos")

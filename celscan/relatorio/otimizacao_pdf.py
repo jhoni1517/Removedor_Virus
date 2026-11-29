@@ -15,7 +15,7 @@ from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from celscan import __version__, config
-from celscan.relatorio.pdf import CINZA, LINHA, VERDE, VERMELHO, _estilos, _t
+from celscan.relatorio.pdf import CINZA, LINHA, VERDE, VERMELHO, _estilos, _t, logo_loja, marca_loja
 
 GRAV = {"critica": ("CRÍTICO", VERMELHO), "alta": ("ALTO", VERMELHO), "media": ("MÉDIO", colors.HexColor("#b7791f")),
         "baixa": ("BAIXO", CINZA)}
@@ -70,7 +70,10 @@ def gerar(d: dict[str, Any], titulos: dict[str, str] | None = None) -> bytes:
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=16 * mm,
                             bottomMargin=16 * mm, title="Relatório de otimização CelScan")
     data = datetime.fromtimestamp(d.get("data") or 0).strftime("%d/%m/%Y %H:%M")
-    h: list = [Paragraph("Relatório de otimização", e["titulo"]),
+    nome_loja, garantia = marca_loja()
+    logo = logo_loja(14 * mm)
+    h: list = ([logo, Spacer(1, 3)] if logo is not None else []) + [
+                Paragraph("Relatório de otimização" + (f" · {_t(nome_loja)}" if nome_loja else ""), e["titulo"]),
                 Paragraph(f"{_t(d.get('modelo'))} · {data} · CelScan {__version__}", e["normal"]), Spacer(1, 6 * mm)]
     nota = (d.get("antes_depois") or {}).get("total")
     if nota:
@@ -96,6 +99,8 @@ def gerar(d: dict[str, Any], titulos: dict[str, str] | None = None) -> bytes:
     h += _problemas(depois.get("problemas") or [], e)
     if depois.get("bons"):
         h += [Spacer(1, 2 * mm), Paragraph("<b>Está bom:</b> " + _t(" · ".join(depois["bons"])), e["normal"])]
+    if garantia:
+        h += [Spacer(1, 4 * mm), Paragraph(f"<b>Garantia do serviço:</b> {_t(garantia)}", e["fraco"])]
     h += [Spacer(1, 6 * mm), Paragraph("Todos os ajustes podem ser desfeitos no Histórico do CelScan.", e["fraco"])]
     doc.build(h)
     return buf.getvalue()
