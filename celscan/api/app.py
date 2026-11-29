@@ -35,6 +35,7 @@ from celscan.acoes import (
     evidencias,
     faxina,
     flagrante,
+    formatar,
     gastos,
     golpe,
     guia,
@@ -431,6 +432,19 @@ class PedidoWhatsapp(BaseModel):
 class PedidoTesteBateria(BaseModel):
     serial: str
     minutos: int = Field(default=10, ge=3, le=60)
+
+
+class PedidoFormatarBackup(BaseModel):
+    serial: str
+    max_mb: int = Field(default=1024, ge=10, le=20000)  # apps maiores (jogos) ficam de fora
+
+
+class PedidoRestaurar(BaseModel):
+    serial: str
+    pasta: str = Field(min_length=1, max_length=1000)
+    arquivos: bool = True
+    apps: bool = True
+    contatos: bool = True
 
 
 class PedidoAssinaturas(BaseModel):
@@ -1462,6 +1476,47 @@ def criar_app(token: str | None = None, observar: bool = True) -> FastAPI:
                              + (f", cópia em {destino}" if destino else ""))
             return r
         return nova_tarefa("whatsapp", p.serial, rodar)
+
+    # ---- antes e depois de formatar
+    @app.get("/api/formatar/backups")
+    def formatar_backups() -> dict[str, Any]:
+        return {"backups": formatar.backups(), "pasta": str(backup.pasta_padrao())}
+
+    @app.post("/api/formatar/backup")
+    def formatar_backup(p: PedidoFormatarBackup) -> dict[str, Any]:
+        ap = livre(p.serial)
+        raiz = destino_backup(p.serial, None)
+
+        def rodar(progresso, cancelar):
+            raiz.mkdir(parents=True, exist_ok=True)
+            progresso({"etapa": "listar", "descricao": "Procurando arquivos no celular", "detalhe": "", "atual": None,
+                       "total": None, "estimativa_s": 20})
+            arquivos = backup.listar(ap, list(backup.PADRAO))
+            info = {k: v for k, v in aparelhos.lista.get(p.serial, {}).items() if isinstance(v, str)}
+            r_arq = backup.copiar(ap, arquivos, raiz, progresso, cancelar, False, info)
+            r_apps = formatar.backup_apps(ap, raiz, progresso, cancelar, p.max_mb)
+            r_cont = formatar.backup_contatos(ap, raiz)
+            (raiz / "apps_instalados.txt").write_text(backup.lista_de_apps(ap), encoding="utf-8")
+            _registrar_turbo(p.serial, f"Backup para formatar: {r_arq.copiados + r_arq.pulados} arquivo(s), "
+                                       f"{r_apps['apps']} app(s), {r_cont['contatos']} contato(s)")
+            return {"pasta": str(raiz), "arquivos": r_arq.copiados + r_arq.pulados,
+                    "falhas_arquivos": len(r_arq.falhas), **r_apps, **r_cont}
+        return nova_tarefa("backup", p.serial, rodar)
+
+    @app.post("/api/formatar/restaurar")
+    def formatar_restaurar(p: PedidoRestaurar) -> dict[str, Any]:
+        raiz = Path(p.pasta).expanduser().resolve()
+        permitidas = [backup.pasta_padrao().resolve(), *pastas_liberadas]
+        if not any(raiz == r or r in raiz.parents for r in permitidas) or not raiz.is_dir():
+            raise HTTPException(403, "Escolha um backup feito pelo CelScan.")
+        ap = livre(p.serial)
+
+        def rodar(progresso, cancelar):
+            r = formatar.restaurar(ap, raiz, p.arquivos, p.apps, p.contatos, progresso, cancelar)
+            _registrar_turbo(p.serial, f"Restauração depois de formatar: {r['arquivos']} arquivo(s), "
+                                       f"{r['apps']} app(s)")
+            return r
+        return nova_tarefa("restaurar_backup", p.serial, rodar)
 
     # ---- ponto de restauração
     @app.get("/api/pontos")

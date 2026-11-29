@@ -238,6 +238,17 @@ def _gravar_relatorio(raiz: Path, resumo: ResumoBackup, arquivos: list[Arquivo],
     dados = {"data": datetime.now().isoformat(timespec="seconds"), "aparelho": info or {}, **asdict(resumo),
              "total_arquivos": len(arquivos)}
     (raiz / "relatorio_backup.json").write_text(json.dumps(dados, indent=2, ensure_ascii=False), encoding="utf-8")
+    # mapa PC -> celular: é o que permite devolver tudo para o mesmo lugar depois de formatar
+    mapa = {}
+    for a in arquivos:
+        if a.categoria in CATEGORIAS:  # a recuperação de apagados usa a mesma cópia, com categorias próprias
+            mapa[str(destino_local(raiz, a).relative_to(raiz)).replace("\\", "/")] = a.caminho
+    antigo = {}
+    try:
+        antigo = json.loads((raiz / "mapa_celular.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        pass
+    (raiz / "mapa_celular.json").write_text(json.dumps({**antigo, **mapa}, ensure_ascii=False), encoding="utf-8")
     linhas = [f"Backup feito pelo CelScan em {dados['data']}",
               f"Aparelho: {(info or {}).get('fabricante', '')} {(info or {}).get('modelo', '')}".rstrip(),
               f"Arquivos copiados agora: {resumo.copiados} | já estavam no PC: {resumo.pulados} | "
