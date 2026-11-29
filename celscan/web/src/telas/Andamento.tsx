@@ -11,7 +11,8 @@ export const NOMES_TAREFA: Record<string, string> = {
   flagrante: "Observando o celular", varredura: "Verificando vírus", turbo_nota: "Medindo a nota",
   turbo_reset: "Desfazendo a compilação", remocao: "Removendo vírus", backup: "Fazendo backup", desfazer: "Desfazendo",
   limpeza_cache: "Limpando cache", recuperacao: "Recuperando arquivos", debloat: "Removendo apps",
-  diagnostico: "Diagnóstico", otimizar_apps: "Otimizando apps", apps_esquecidos: "Fazendo apps esquecidos dormirem",
+  diagnostico: "Diagnóstico", sistema_tirar: "Tirando apps do sistema", ponto: "Salvando ponto de restauração",
+  restaurar: "Voltando ao ponto de restauração", perfil: "Trocando de perfil", otimizar_apps: "Otimizando apps", apps_esquecidos: "Fazendo apps esquecidos dormirem",
 };
 
 function tempo(s: number) {

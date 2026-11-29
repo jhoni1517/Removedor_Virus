@@ -35,10 +35,15 @@ from celscan.acoes import (
     faxina,
     flagrante,
     gastos,
+    golpe,
+    guia,
     navegacao,
     otimizacao,
+    perfis,
+    privacidade,
     quarentena,
     recuperacao,
+    restauracao,
     sistema,
     turbo,
 )
@@ -385,6 +390,22 @@ class PedidoTirarSistema(BaseModel):
     pacotes: list[Pacote] = Field(min_length=1, max_length=300)
     pausar: bool = False        # neutralizado + ícone cinza (pm suspend)
     perigoso_ok: bool = False   # tirar mesmo os que a lista UAD marca como perigosos
+
+
+class PedidoPonto(BaseModel):
+    serial: str
+    id: str = Field(min_length=3, max_length=40, pattern=r"^[A-Za-z0-9]{1,24}-\d{6,12}$")
+
+
+class PedidoRevogar(BaseModel):
+    serial: str
+    pacote: Pacote
+    sensor: Literal["camera", "microfone", "localizacao"]
+
+
+class PedidoPerfil(BaseModel):
+    serial: str
+    perfil: Literal["assistir", "jogar", "bateria", "normal"]
 
 
 class PedidoAssinaturas(BaseModel):
@@ -1343,6 +1364,68 @@ def criar_app(token: str | None = None, observar: bool = True) -> FastAPI:
             pass
 
     aparelhos.ao_conectar = auto_otimizar
+
+    # ---- ponto de restauração
+    @app.get("/api/pontos")
+    def pontos_listar(serial: str) -> dict[str, Any]:
+        return {"pontos": restauracao.listar(serial)}
+
+    @app.post("/api/pontos")
+    def pontos_criar(p: PedidoSerial) -> dict[str, Any]:
+        ap = livre(p.serial)
+        return nova_tarefa("ponto", p.serial, lambda progresso, _c: restauracao.criar(ap, "manual", progresso))
+
+    @app.post("/api/pontos/restaurar")
+    def pontos_restaurar(p: PedidoPonto) -> dict[str, Any]:
+        ap = livre(p.serial)
+
+        def rodar(progresso, _c):
+            r = restauracao.restaurar(ap, p.id, progresso)
+            _registrar_turbo(p.serial, f"Ponto de restauração: {r['mudancas']} mudança(s) desfeitas")
+            return r
+        return nova_tarefa("restaurar", p.serial, rodar)
+
+    # ---- primeiro uso guiado
+    @app.get("/api/guia")
+    def guia_conferir(serial: str) -> dict[str, Any]:
+        return _turbo(guia.conferir, aparelhos.pronto(serial))
+
+    # ---- privacidade: câmera, microfone e localização
+    @app.get("/api/privacidade")
+    def privacidade_ler(serial: str) -> dict[str, Any]:
+        return _turbo(privacidade.ler_celular, aparelhos.pronto(serial))
+
+    @app.post("/api/privacidade/revogar")
+    def privacidade_revogar(p: PedidoRevogar) -> dict[str, Any]:
+        r = _turbo(privacidade.revogar, livre(p.serial), p.pacote, p.sensor)
+        if r.get("desfazer_id"):
+            _registrar_turbo(p.serial, f"Privacidade: sem {p.sensor} para {p.pacote}", r["desfazer_id"])
+        return r
+
+    # ---- alerta de golpe (notificações e SMS)
+    @app.get("/api/golpe")
+    def golpe_verificar(serial: str) -> dict[str, Any]:
+        from celscan.analise import iocs as iocs_mod
+        try:
+            base = iocs_mod.carregar(avisar=lambda *_a: None)
+        except Exception:  # noqa: BLE001 - sem a lista, o resto da análise vale igual
+            base = None
+        return _turbo(golpe.verificar, aparelhos.pronto(serial), base)
+
+    # ---- perfis de um toque
+    @app.get("/api/perfis")
+    def perfis_estado(serial: str) -> dict[str, Any]:
+        return perfis.atual(serial)
+
+    @app.post("/api/perfis")
+    def perfis_aplicar(p: PedidoPerfil) -> dict[str, Any]:
+        ap = livre(p.serial)
+
+        def rodar(progresso, cancelar):
+            r = perfis.aplicar(ap, p.perfil, progresso, cancelar)
+            _registrar_turbo(p.serial, f"Perfil {perfis.PERFIS[p.perfil]['titulo']} ligado")
+            return r
+        return nova_tarefa("perfil", p.serial, rodar)
 
     # ---- todos os apps do sistema (modo especialista): tirar, neutralizar, devolver
     @app.get("/api/sistema/apps")

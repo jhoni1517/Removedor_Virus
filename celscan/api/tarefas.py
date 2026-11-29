@@ -56,6 +56,9 @@ NOMES = {
     "debloat": "remoção de apps",
     "diagnostico": "diagnóstico",
     "sistema_tirar": "remoção de apps do sistema",
+    "ponto": "ponto de restauração",
+    "restaurar": "restauração do celular",
+    "perfil": "troca de perfil",
 }
 
 

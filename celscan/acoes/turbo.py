@@ -1060,7 +1060,16 @@ def _passo(progresso: Progresso, n: int, detalhe: str = "") -> None:
 def receita(ap, progresso: Progresso = None) -> dict[str, Any]:
     """Plano de otimização feito para ESTE celular, a partir do que foi medido agora."""
     _passo(progresso, 0, "modelo, Android, RAM e temperatura")
-    f = ficha(ap)
+    from concurrent.futures import ThreadPoolExecutor
+
+    from celscan.acoes import destravar
+
+    # ficha e diagnóstico de travamento correm juntos (conexões adb separadas); o plano é montado no meio tempo
+    ex = ThreadPoolExecutor(2)
+    fut_f = ex.submit(ficha, ap)
+    fut_d = ex.submit(destravar.diagnostico, ap, fut_f, lambda n, det: _passo(progresso, n, det))
+    ex.shutdown(wait=False)
+    f = fut_f.result()
     sdk = f.get("sdk") or 0
     etapas: list[dict[str, Any]] = []
 
@@ -1103,10 +1112,8 @@ def receita(ap, progresso: Progresso = None) -> dict[str, Any]:
               "(vale após reiniciar).", marcada=False)
     etapa("animacoes_rapidas", "Animações mais rápidas", "Telas abrem na metade do tempo.", marcada=False)
     # o diagnóstico de travamento acrescenta (ou marca) as etapas que resolvem o que foi achado AGORA
-    from celscan.acoes import destravar
-
     try:
-        diag = destravar.diagnostico(ap, f, progresso=lambda n, det: _passo(progresso, n, det))
+        diag = fut_d.result()
     except AdbErro:
         diag = {"problemas": []}
     por_id = {e["id"]: e for e in etapas}
@@ -1171,8 +1178,13 @@ def aplicar_receita(ap, ids: list[str], progresso: Progresso = None, cancelar=No
     if desconhecidas:
         raise ValueError(f"etapa desconhecida: {', '.join(sorted(desconhecidas))}")
     antes = None
-    from celscan.acoes import destravar
+    from celscan.acoes import destravar, restauracao
 
+    ponto = None
+    try:  # foto do celular antes de mexer: "voltar tudo" num clique, além do desfazer item a item
+        ponto = restauracao.criar(ap, "antes da otimização", progresso)["id"]
+    except Exception as e:  # noqa: BLE001 - sem foto a otimização segue (o Histórico continua valendo)
+        LOGGER.info("receita: ponto de restauração não salvo (%s)", e)
     try:  # o que estava errado ANTES, para o relatório (e para provar o que foi resolvido)
         problemas_antes = destravar.diagnostico(ap)["problemas"]
     except Exception:  # noqa: BLE001
@@ -1185,6 +1197,7 @@ def aplicar_receita(ap, ids: list[str], progresso: Progresso = None, cancelar=No
     r = _aplicar_etapas(ap, ids, progresso, cancelar)
     if problemas_antes is not None:
         r["antes"] = {"problemas": problemas_antes}
+    r["ponto_id"] = ponto
     if not (cancelar is not None and cancelar.is_set()):
         # prova de que funcionou: mede de novo e devolve o que ainda falta (o que foi consertado some da lista)
         from celscan.acoes import destravar

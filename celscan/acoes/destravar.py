@@ -221,24 +221,39 @@ def _float(x: str) -> float:
 
 
 def diagnostico(ap, f: dict[str, Any] | None = None, progresso=None) -> dict[str, Any]:
+    """As 4 leituras (ficha, compilação/estado, apps da marca, ajustes) rodam AO MESMO TEMPO, cada uma numa
+    conexão adb própria: a análise caiu de ~1 min para o tempo da leitura mais lenta."""
+    from concurrent.futures import ThreadPoolExecutor
+
     from celscan.acoes import faxina, turbo
 
-    f = f or turbo.ficha(ap)
+    def marca():
+        try:
+            return faxina.apps_da_marca(ap)["apps"]
+        except Exception:  # noqa: BLE001 - diagnóstico nunca para por causa da lista
+            return []
+
+    def ajustes():
+        try:
+            return {a["id"]: bool(a.get("ligado")) for a in turbo.listar_ajustes(ap)["ajustes"]}
+        except Exception:  # noqa: BLE001
+            return {}
+
     if progresso:
-        progresso(1, "estado de otimização de cada app (pode levar até 1 min)")
-    s = ap.script(DIAG, timeout=180)
-    if progresso:
-        progresso(2, "espaço livre, modo economia e animações")
-        progresso(3, "propaganda e apps de fábrica")
-    try:
-        marca = faxina.apps_da_marca(ap)["apps"]
-    except Exception:  # noqa: BLE001 - diagnóstico nunca para por causa da lista
-        marca = []
-    try:
-        ajustes = {a["id"]: bool(a.get("ligado")) for a in turbo.listar_ajustes(ap)["ajustes"]}
-    except Exception:  # noqa: BLE001
-        ajustes = {}
-    return montar(f, s, marca, ajustes)
+        progresso(1, "compilação dos apps, espaço, apps de fábrica e ajustes (ao mesmo tempo)")
+    with ThreadPoolExecutor(4) as ex:
+        fut_f = ex.submit(turbo.ficha, ap) if f is None else None
+        fut_s = ex.submit(ap.script, DIAG, timeout=180)
+        fut_m, fut_a = ex.submit(marca), ex.submit(ajustes)
+        s = fut_s.result()
+        if progresso:
+            progresso(2, "espaço livre, modo economia e animações")
+        m = fut_m.result()
+        if progresso:
+            progresso(3, "propaganda e apps de fábrica")
+        aj = fut_a.result()
+        f = fut_f.result() if fut_f is not None else (f.result() if hasattr(f, "result") else f)
+    return montar(f, s, m, aj)
 
 
 def destravar_app(ap, pkg: str, compilar: bool = True) -> dict[str, Any]:

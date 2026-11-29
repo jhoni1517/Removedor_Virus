@@ -9,6 +9,25 @@ Base: a v3 está sólida e testada (ver `AUDITORIA.md`). O salto para o Studio �
 (funções ❌ da auditoria). **Nada do que existe será jogado fora**: `core/analise/acoes` viram os
 plugins do motor; as telas React migram de pywebview para Tauri.
 
+## Beta 3.8.0b1 (29/11/2026) — itens 3 a 9 das recomendações (1 e 2 descartados pelo Jhoni; 10 = Shizuku, fase própria)
+
+3. **Ponto de restauração**: foto do que o CelScan mexe (configurações dos ajustes, DNS, Play Protect, animações,
+   estado ativo/desativado/removido de cada app, appops, baldes, internet em segundo plano, device_config de
+   memória). Salva sozinho antes de toda otimização e antes do primeiro perfil; "Voltar a este ponto" desfaz só o
+   que mudou e confere. Nunca restaura Wi-Fi/dados/acessibilidade (voltaria até a acessibilidade de um vírus).
+4. **Primeiro uso guiado**: no topo do Otimizar, confere AO VIVO gravação de configurações (Xiaomi: Depuração USB
+   (Configurações de segurança)), controle de segundo plano, bateria ≥ 20% e 2 GB livres, com o caminho exato.
+5. **Análise mais rápida**: ficha, compilação/estado, apps de fábrica e ajustes rodam em paralelo (conexões adb
+   separadas); permissões do ponto de restauração lidas num dumpsys só.
+6. **Privacidade**: quem usou câmera, microfone e localização nos últimos 7 dias (dumpsys appops), "USANDO
+   AGORA" e botão "tirar" (revoga a permissão + appops, desfaz no Histórico). Nova aba "Privacidade".
+7. **Vários celulares** (Atendimentos): verifica vírus e otimiza vários aparelhos ao mesmo tempo, com laudo e
+   relatório PDF de cada um.
+8. **Perfis de um toque**: Assistir, Jogar, Bateria e Normal (volta ao ponto "antes dos perfis").
+9. **Alerta de golpe**: notificações (dumpsys notification --noredact) e SMS quando o Android deixa; aponta
+   link encurtado, site gratuito, IP, domínio que imita banco/loja, terminação de golpe, domínio da lista de
+   ameaças e isca ("conta bloqueada", "Pix devolvido"...).
+
 ## Beta 3.7.0b6 (28/11/2026) — tirar QUALQUER app do sistema e neutralizar o que a marca protege
 
 - **Todos os apps do sistema (modo especialista)**, na aba Apps do sistema: lista completa dos apps de fábrica com

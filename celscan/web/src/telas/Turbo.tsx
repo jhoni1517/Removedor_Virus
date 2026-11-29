@@ -8,6 +8,7 @@ import { PainelFlagrante } from "./Flagrante";
 import { PainelBateria, PainelEspaco } from "./Gastos";
 import { MonitorJogo } from "./Monitor";
 import { EmAndamento, ProgressoTarefa, useUltimaTarefa } from "./Andamento";
+import { PainelGolpe, PainelGuia, PainelPerfis, PainelPontos, PainelPrivacidade } from "./Extras";
 import { num } from "../nomes";
 import { Barra, Botao, Cartao, corNota, Miniatura, nomeApp, Titulo } from "../ui";
 
@@ -1117,11 +1118,12 @@ function PainelDestravar({ d }: { d: Dispositivo }) {
   );
 }
 
-type Secao = "otimizar" | "apps" | "limpeza" | "saude" | "desempenho" | "tecnico";
+type Secao = "otimizar" | "apps" | "limpeza" | "seguranca" | "saude" | "desempenho" | "tecnico";
 const SECOES: [Secao, string, string][] = [
   ["otimizar", "Otimizar", "Por que o celular trava e o conserto de cada causa, feito para ele."],
   ["apps", "Apps do sistema", "Tire propaganda e apps de fábrica (Xiaomi, Samsung, Motorola). Tudo volta com um clique."],
-  ["limpeza", "Limpeza", "Bloqueio de anúncios, câmera, espaço, apps parados, memória e segurança."],
+  ["limpeza", "Limpeza", "Bloqueio de anúncios, câmera, espaço, apps parados e memória."],
+  ["seguranca", "Privacidade", "Quem usa câmera, microfone e localização, golpes em mensagens, app que age escondido e blindagem."],
   ["saude", "Bateria e espaço", "Saúde da bateria, o que ocupa espaço, limpeza de cache e lixo."],
   ["desempenho", "Desempenho", "Perfis prontos, ajustes, jogos, calor e rede."],
   ["tecnico", "Técnico", "Compilação manual, lista completa de apps de fábrica, manutenção e editor de configurações."],
@@ -1172,10 +1174,13 @@ export default function Turbo() {
           </div>
           <p className="mt-3 text-sm text-fraco">{atual[2]}</p>
         </div>
+        <PainelGuia serial={d.serial} />
         <EmAndamento serial={d.serial} ignorar={secao === "otimizar" ? ["turbo_analise", "turbo_receita"] : []} />
         {secao === "otimizar" && (<>
           <PainelReceita d={d} />
+          <PainelPerfis serial={d.serial} />
           <PainelDestravar d={d} />
+          <PainelPontos serial={d.serial} />
           <PainelFicha d={d} />
         </>)}
         {secao === "apps" && <PainelAppsSistema d={d} />}
@@ -1184,6 +1189,10 @@ export default function Turbo() {
           <PainelEsquecidosTurbo d={d} />
           <PainelRam d={d} />
           <PainelEspaco serial={d.serial} />
+        </>)}
+        {secao === "seguranca" && (<>
+          <PainelPrivacidade serial={d.serial} />
+          <PainelGolpe serial={d.serial} />
           <PainelFlagrante serial={d.serial} />
           <PainelBlindagem serial={d.serial} />
         </>)}
