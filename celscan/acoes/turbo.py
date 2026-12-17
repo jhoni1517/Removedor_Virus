@@ -1058,7 +1058,7 @@ def _passo(progresso: Progresso, n: int, detalhe: str = "") -> None:
                    "total": len(PASSOS_ANALISE), "estimativa_s": max(5, 50 - n * 12)})
 
 
-def receita(ap, progresso: Progresso = None) -> dict[str, Any]:
+def receita(ap, progresso: Progresso = None, maximo: bool = False) -> dict[str, Any]:
     """Plano de otimização feito para ESTE celular, a partir do que foi medido agora."""
     _passo(progresso, 0, "modelo, Android, RAM e temperatura")
     from concurrent.futures import ThreadPoolExecutor
@@ -1111,7 +1111,18 @@ def receita(ap, progresso: Progresso = None) -> dict[str, Any]:
     if xiaomi:
         etapa("xiaomi_interface_leve", "Interface leve (Xiaomi)", "Tira o desfoque pesado e simplifica as animações "
               "(vale após reiniciar).", marcada=False)
-    etapa("animacoes_rapidas", "Animações mais rápidas", "Telas abrem na metade do tempo.", marcada=False)
+    etapa("animacoes_rapidas", "Animações mais rápidas", "Telas abrem na metade do tempo.", marcada=maximo)
+    from celscan.acoes.destravar import PESADOS
+
+    instalados = set(re.findall(r"^package:([\w.]+)", ap.sh("pm list packages -e"), re.M))
+    pesados = [PESADOS[p] for p in PESADOS if p in instalados]
+    if pesados:
+        etapa("domar_pesados", "Redes sociais e lojas sem rodar escondidas",
+              f"{', '.join(dict.fromkeys(pesados))}: param de gastar memória escondidos (as notificações continuam).",
+              marcada=True)
+    if _contexto(ap).get("hz_max"):
+        etapa("hz_maximo", "Tela sempre fluida", "Sem a troca 60/120 Hz que dá tranco em vídeo e rolagem "
+              "(gasta um pouco mais de bateria).", marcada=maximo)
     # o diagnóstico de travamento acrescenta (ou marca) as etapas que resolvem o que foi achado AGORA
     try:
         diag = fut_d.result()
@@ -1128,6 +1139,10 @@ def receita(ap, progresso: Progresso = None) -> dict[str, Any]:
     _passo(progresso, 4)
     from celscan.acoes import compat
 
+    if maximo:  # "Deixar no máximo": tudo marcado (o que o modelo recusa continua desmarcado logo abaixo)
+        for e in etapas:
+            if e["id"] != "aviso_calor":
+                e["marcada"] = True
     modelo = compat.chave(f.get("fabricante"), f.get("modelo"), f.get("android"))
     recusa = compat.recusadas(modelo)
     for e in etapas:
@@ -1140,6 +1155,10 @@ def receita(ap, progresso: Progresso = None) -> dict[str, Any]:
 
 
 TITULOS_EXTRA = {
+    "domar_pesados": ("Redes sociais e lojas sem rodar escondidas", "Facebook, Instagram, TikTok, Shopee e outros "
+                      "param de gastar memória e processador escondidos. As notificações continuam chegando."),
+    "hz_maximo": ("Tela sempre fluida", "A tela fica na taxa máxima o tempo todo: sem a troca de 60/120 Hz que dá "
+                  "tranco em vídeo e rolagem. Gasta um pouco mais de bateria."),
     "economia_off": ("Desligar o modo economia", "O modo economia segura o processador e a tela."),
     "joyose": ("Desativar o Joyose (limitador da Xiaomi)", "Libera CPU/GPU em jogos; o celular pode esquentar mais."),
     "destravar_video": ("Destravar apps de vídeo", "Netflix, YouTube e outros: compilação completa, fora da "
@@ -1156,7 +1175,7 @@ REINICIAR = {"xiaomi_interface_leve", "congelador", "fantasmas", "mais_processos
 ETAPAS = {"compilar_mais_usados", "dexopt", "art_cleanup", "fantasmas", "congelador", "esquecidos",
           "sistema_leve", "armazenamento", "menos_processos", "mais_processos", "animacoes_rapidas", "aviso_calor",
           "faxina_marca", "camera", "dns_anuncios", "xiaomi_interface_leve", "economia_off", "joyose",
-          "destravar_video"}
+          "destravar_video", "domar_pesados", "hz_maximo"}
 
 
 def comparar_notas(antes: dict[str, Any], depois: dict[str, Any]) -> dict[str, Any]:
@@ -1257,7 +1276,8 @@ NOMES_ETAPA = {
     "dexopt": "Compilando os apps pendentes", "sistema_leve": "Compilando o sistema", "compilar_mais_usados":
     "Compilando seus apps mais usados", "faxina_marca": "Tirando apps inúteis da marca", "camera":
     "Otimizando a câmera", "economia_off": "Desligando o modo economia", "joyose": "Desativando o Joyose",
-    "destravar_video": "Destravando os apps de vídeo", "dns_anuncios": "Ligando o bloqueio de anúncios",
+    "destravar_video": "Destravando os apps de vídeo", "domar_pesados": "Segurando redes sociais e lojas",
+    "hz_maximo": "Travando a tela na taxa máxima", "dns_anuncios": "Ligando o bloqueio de anúncios",
     "esquecidos": "Fazendo apps esquecidos dormirem", "fantasmas": "Liberando apps em segundo plano",
     "mais_processos": "Mais apps abertos ao mesmo tempo", "xiaomi_interface_leve": "Deixando a interface leve",
     "animacoes_rapidas": "Acelerando as animações", "armazenamento": "Manutenção do armazenamento",
@@ -1350,6 +1370,16 @@ def _aplicar_etapas(ap, ids: list[str], progresso: Progresso, cancelar_tudo) -> 
                 c = faxina.camera_rapida(ap)
                 ok = bool(c["apps"])
                 detalhe = f"{len(c['apps'])} app(s) de câmera/galeria" if ok else "câmera não encontrada"
+            elif ident == "domar_pesados":
+                from celscan.acoes import destravar
+
+                r = destravar.domar_pesados(ap)
+                ok = not r["falhas"]
+                if r["desfazer_id"]:
+                    desfazer_ids.append(r["desfazer_id"])
+                detalhe = (f"{len(r['domados'])} app(s): {', '.join(r['domados'][:5])}" if r["domados"]
+                           else "nenhum app pesado instalado") + (f"; recusados: {', '.join(r['falhas'])}"
+                                                                   if r["falhas"] else "")
             elif ident == "economia_off":
                 ant = quarentena.ler_setting(ap, "global", "low_power")
                 pasta = quarentena.criar_ajuste(ap, "economia_off", "Modo economia desligado", [

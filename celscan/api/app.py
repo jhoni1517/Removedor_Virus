@@ -455,6 +455,11 @@ class PedidoLogo(BaseModel):
     imagem: str = Field(min_length=20, max_length=3_000_000)  # data:image/...;base64,...
 
 
+class PedidoAnalise(BaseModel):
+    serial: str
+    maximo: bool = False  # "Deixar no máximo": todas as etapas marcadas
+
+
 class PedidoAssinaturas(BaseModel):
     nome: str = Field(min_length=1, max_length=60)
     conteudo: str = Field(min_length=64, max_length=20_000_000)
@@ -1339,11 +1344,11 @@ def criar_app(token: str | None = None, observar: bool = True) -> FastAPI:
         return _turbo(turbo.receita, aparelhos.pronto(serial))
 
     @app.post("/api/turbo/receita/analisar")
-    def turbo_analisar(p: PedidoSerial) -> dict[str, Any]:
+    def turbo_analisar(p: PedidoAnalise) -> dict[str, Any]:
         """Mesma análise do GET, mas como tarefa: o andamento aparece em tempo real e não se perde ao trocar de
         tela (a análise lê a compilação de todos os apps e pode levar 1 minuto)."""
         ap = livre(p.serial)
-        return nova_tarefa("turbo_analise", p.serial, lambda progresso, _c: turbo.receita(ap, progresso))
+        return nova_tarefa("turbo_analise", p.serial, lambda progresso, _c: turbo.receita(ap, progresso, p.maximo))
 
     @app.post("/api/turbo/receita")
     def turbo_aplicar_receita(p: PedidoTurboReceita) -> dict[str, Any]:

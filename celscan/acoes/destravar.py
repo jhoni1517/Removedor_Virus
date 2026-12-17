@@ -300,3 +300,43 @@ def destravar_app(ap, pkg: str, compilar: bool = True) -> dict[str, Any]:
 
 def reiniciar(ap) -> None:
     ap.adb("reboot", timeout=30)
+
+
+# ---------------------------------------------------------------------------------------------- apps pesados
+
+PESADOS = {
+    "com.facebook.katana": "Facebook", "com.facebook.orca": "Messenger", "com.instagram.android": "Instagram",
+    "com.zhiliaoapp.musically": "TikTok", "com.ss.android.ugc.trill": "TikTok", "com.kwai.video": "Kwai",
+    "com.shopee.br": "Shopee", "com.alibaba.aliexpresshd": "AliExpress", "com.einnovation.temu": "Temu",
+    "com.zzkko": "Shein", "com.snapchat.android": "Snapchat", "com.twitter.android": "X (Twitter)",
+    "com.linkedin.android": "LinkedIn", "com.pinterest": "Pinterest", "com.facebook.lite": "Facebook Lite",
+    "com.mercadolibre": "Mercado Livre", "com.amazon.mShop.android.shopping": "Amazon",
+}
+
+
+def domar_pesados(ap) -> dict[str, Any]:
+    """Redes sociais e lojas que ficam rodando escondidas: param de rodar em segundo plano (as notificações
+    continuam chegando; podem atrasar alguns minutos). Abrir o app volta tudo ao normal enquanto ele está aberto."""
+    from celscan.acoes import turbo
+
+    ativos = set(re.findall(r"^package:([\w.]+)", ap.sh("pm list packages -e"), re.M))
+    alvos = [p for p in PESADOS if p in ativos]
+    desfazer: list[dict[str, Any]] = []
+    for p in alvos:
+        m = re.search(r"RUN_ANY_IN_BACKGROUND:\s*(\w+)", ap.sh(f"appops get {p} RUN_ANY_IN_BACKGROUND"))
+        anterior = m.group(1) if m else "default"
+        if anterior != "ignore":
+            desfazer.append({"tipo": "appops", "pacote": p, "op": "RUN_ANY_IN_BACKGROUND", "anterior": anterior})
+        balde = turbo.balde(ap, p)
+        if balde and balde not in ("rare", "restricted"):
+            desfazer.append({"tipo": "cmd", "desfazer": f"am set-standby-bucket {p} {balde}",
+                             "descricao": f"{PESADOS[p]} de volta ao normal"})
+    pasta = quarentena.criar_ajuste(ap, "domar_pesados", "Apps pesados sem rodar escondidos", desfazer) \
+        if desfazer else None
+    domados, falhas = [], []
+    for p in alvos:
+        ap.sh(f"appops set {p} RUN_ANY_IN_BACKGROUND ignore", erro=True)
+        ap.sh(f"am set-standby-bucket {p} rare", erro=True)
+        ok = re.search(r"RUN_ANY_IN_BACKGROUND:\s*ignore", ap.sh(f"appops get {p} RUN_ANY_IN_BACKGROUND"))
+        (domados if ok else falhas).append(PESADOS[p])
+    return {"domados": domados, "falhas": falhas, "desfazer_id": pasta.name if pasta else None}

@@ -9,6 +9,20 @@ Base: a v3 está sólida e testada (ver `AUDITORIA.md`). O salto para o Studio �
 (funções ❌ da auditoria). **Nada do que existe será jogado fora**: `core/analise/acoes` viram os
 plugins do motor; as telas React migram de pywebview para Tauri.
 
+## Beta 4.0.0b1 (17/12/2026) — aparência nova do zero + "Deixar rápido"
+
+- **Aparência nova**: barra no topo (Celular, Vírus, Arquivos, Loja, Ajustes), fonte Bricolage Grotesque, papel
+  azulado, tinta marinho e um azul-cobalto só no botão principal. O tema escuro segue a mesma paleta.
+- **Tela inicial = o celular**: um celular desenhado mostra o estado (conectado, % do trabalho, nota antes → depois),
+  um botão "Deixar rápido" faz tudo (mede no nível máximo e aplica todas as etapas), lista simples do que foi feito,
+  "Reiniciar o celular", e 3 leituras (temperatura, memória livre, bateria).
+- **Só um app travando?** Câmera, Netflix, Crunchyroll e YouTube em um toque (destravar_app).
+- Aviso de pré-requisito (Xiaomi: "Depuração USB (Configurações de segurança)") direto na tela inicial.
+- Ferramentas técnicas antigas ficam em "Ferramentas avançadas" (link na tela inicial).
+- **Otimização nível máximo**: receita com `maximo=True` marca todas as etapas; etapas novas `domar_pesados`
+  (Facebook, Instagram, TikTok, Kwai, Shopee, Temu, Shein… sem rodar escondidos: RUN_ANY_IN_BACKGROUND ignore +
+  balde rare, reversível, WhatsApp fora) e `hz_maximo` na receita (tela fixa na taxa máxima, sem tranco 60/120 Hz).
+
 ## Beta 3.9.0b1 (29/11/2026) — "quero tudo": as 12 recomendações + modo desenvolvedor direto
 
 - **Modo desenvolvedor direto** (pedido do Jhoni): faixa no topo do Otimizar e aba Técnico abre no celular as
