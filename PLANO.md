@@ -9,6 +9,13 @@ Base: a v3 está sólida e testada (ver `AUDITORIA.md`). O salto para o Studio �
 (funções ❌ da auditoria). **Nada do que existe será jogado fora**: `core/analise/acoes` viram os
 plugins do motor; as telas React migram de pywebview para Tauri.
 
+## Beta 4.0.0b3 (17/12/2026) — Modo Ultra
+
+- Link "Ainda travando? Modo Ultra" (receita `ultra=True`): tudo do Lite + `resolucao_hd` (720p no lugar do Full HD),
+  `faxina_ultra` (grupo "ultra": app Google/Discover, Google Fotos, push da Xiaomi), `so_usados` (apps não abertos
+  em 3 dias: RUN_ANY_IN_BACKGROUND ignore + balde restricted; mensagens, bancos, despertador, transporte e música
+  ficam livres), `processos_minimo` (max_cached_processes 16) e `sem_aod`.
+
 ## Beta 4.0.0b2 (17/12/2026) — Modo Lite
 
 - Botão **Modo Lite** na tela inicial (receita `lite=True`): tudo do "Deixar rápido" + `faxina_lite` (todos os apps

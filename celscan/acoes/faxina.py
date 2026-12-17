@@ -40,6 +40,7 @@ GRUPOS = {
     "opcional": "Só tire se você não usa",
     "avancado": "Avançado (leia antes)",
     "lite": "Modo Lite (só some no modo mais leve)",
+    "ultra": "Modo Ultra (pesados, mas muita gente usa)",
 }
 MARCADOS = ("anuncios", "duplicado", "inutil")  # já vêm marcados: tirar não faz falta a ninguém
 
@@ -135,6 +136,8 @@ LISTAS: dict[str, tuple[AppMarca, ...]] = {
                  "escondido).", "A legenda automática da Xiaomi."),
         AppMarca("com.xiaomi.aiasst.service", "Assistente de chamadas com IA", "lite",
                  "Atendente automático de ligações.", "O atendente automático da Xiaomi."),
+        AppMarca("com.xiaomi.xmsf", "Push da Xiaomi", "ultra", "Canal de notificação dos apps da Xiaomi (fica "
+                 "conectado o tempo todo).", "Notificações dos apps da Xiaomi (WhatsApp e os outros continuam)."),
         AppMarca("com.miui.greenguard", "Controle dos pais Mi", "lite", "Controle parental da Xiaomi."),
     ),
     "samsung": (
@@ -201,6 +204,13 @@ LISTAS: dict[str, tuple[AppMarca, ...]] = {
                  "O Android Auto (instale de novo pela Play Store se usar)."),
         AppMarca("com.google.android.apps.googleassistant", "Google Assistente (atalho)", "lite",
                  "Atalho do Assistente.", "O botão do Assistente (a busca do Google continua)."),
+        AppMarca("com.google.android.googlequicksearchbox", "App Google (Discover)", "ultra",
+                 "O feed de notícias, o 'Ok Google' e a busca da tela inicial: um dos apps que mais roda escondido.",
+                 "A barra de busca da tela inicial, o Discover, o 'Ok Google' e o Circule para pesquisar. A busca "
+                 "pelo Chrome continua."),
+        AppMarca("com.google.android.apps.photos", "Google Fotos", "ultra",
+                 "Sobe fotos para a nuvem e analisa rostos escondido.",
+                 "O app Fotos e o backup automático das fotos (a Galeria continua com tudo)."),
         AppMarca("com.google.android.apps.docs", "Google Drive", "lite", "Sincroniza arquivos escondido.",
                  "O app do Drive (o backup do WhatsApp no Google continua)."),
     ),
@@ -343,5 +353,6 @@ LITE_FORA = {"com.miui.notes", "com.miui.backup", "com.mi.android.globalFileexpl
              "com.facebook.katana", "com.android.thememanager", "com.duokan.phone.remotecontroller"}
 
 
-def alvos_lite(ap) -> list[str]:
-    return [a["pacote"] for a in apps_da_marca(ap)["apps"] if a["ativo"] and a["pacote"] not in LITE_FORA]
+def alvos_lite(ap, ultra: bool = False) -> list[str]:
+    return [a["pacote"] for a in apps_da_marca(ap)["apps"] if a["ativo"] and a["pacote"] not in LITE_FORA
+            and (ultra or a["grupo"] != "ultra")]

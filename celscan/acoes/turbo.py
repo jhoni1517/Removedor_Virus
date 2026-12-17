@@ -661,6 +661,13 @@ AJUSTES: tuple[Ajuste, ...] = (
            "Telas abrem na hora, sem animação nenhuma (o mais leve possível).",
            tuple(("settings", "global", k, "0") for k in
                  ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"))),
+    Ajuste("processos_minimo", "Desempenho", "Só o app aberto na memória",
+           "Guarda pouquíssimos apps em segundo plano: a memória fica livre para o que está na tela.",
+           (("device_config", "activity_manager", "max_cached_processes", "16"),), sdk_min=29,
+           aviso="Os apps reabrem do zero ao voltar para eles."),
+    Ajuste("sem_aod", "Tela", "Sem tela sempre ligada",
+           "Desliga o relógio na tela apagada (Always-On Display).",
+           (("settings", "secure", "doze_always_on", "0"),)),
     Ajuste("sem_desfoque", "Interface", "Sem desfoque nas janelas",
            "Desliga o efeito de vidro embaçado atrás de menus e da barra (pesa na placa de vídeo).",
            (("settings", "global", "disable_window_blurs", "1"),), sdk_min=31),
@@ -1065,7 +1072,8 @@ def _passo(progresso: Progresso, n: int, detalhe: str = "") -> None:
                    "total": len(PASSOS_ANALISE), "estimativa_s": max(5, 50 - n * 12)})
 
 
-def receita(ap, progresso: Progresso = None, maximo: bool = False, lite: bool = False) -> dict[str, Any]:
+def receita(ap, progresso: Progresso = None, maximo: bool = False, lite: bool = False,
+            ultra: bool = False) -> dict[str, Any]:
     """Plano de otimização feito para ESTE celular, a partir do que foi medido agora."""
     _passo(progresso, 0, "modelo, Android, RAM e temperatura")
     from concurrent.futures import ThreadPoolExecutor
@@ -1146,6 +1154,7 @@ def receita(ap, progresso: Progresso = None, maximo: bool = False, lite: bool = 
     _passo(progresso, 4)
     from celscan.acoes import compat
 
+    lite = lite or ultra
     if lite:  # Modo Lite: o mais leve possível (troca a faxina e as animações pelas versões fortes)
         maximo = True
         etapas[:] = [e for e in etapas if e["id"] not in ("faxina_marca", "animacoes_rapidas")]
@@ -1153,9 +1162,20 @@ def receita(ap, progresso: Progresso = None, maximo: bool = False, lite: bool = 
               "escondidos (anúncios, clima, tradução, IA, Drive, Bem-estar…). Notas, backup e arquivos ficam.")
         etapa("animacoes_zero", "Sem animações", "As telas abrem na hora.")
         etapa("sem_desfoque", "Sem desfoque nas janelas", "Menos peso na placa de vídeo em menus e na barra.")
-        if _resolucao_alvo(ap):
+        if ultra and _resolucao_alvo(ap, 720):
+            etapa("resolucao_hd", "Resolução HD", "A tela passa para HD (720p): a placa de vídeo desenha ~70% menos "
+                  "pontos. Letras e fotos ficam um pouco menos nítidas.")
+        elif _resolucao_alvo(ap):
             etapa("resolucao_fhd", "Resolução Full HD", "A tela passa de 1.5K para Full HD: a placa de vídeo "
                   "desenha ~30% menos pontos (quase não dá para ver a diferença).")
+        if ultra:
+            etapas[:] = [e for e in etapas if e["id"] not in ("mais_processos", "menos_processos", "faxina_lite")]
+            etapa("faxina_ultra", "Tirar também o app Google e o Google Fotos", "Os dois que mais rodam escondidos. "
+                  "A Galeria e a busca pelo Chrome continuam.")
+            etapa("so_usados", "Só roda escondido o que você usou nos últimos 3 dias", "Os outros apps só "
+                  "funcionam abertos. Mensagens, bancos e despertador ficam de fora.")
+            etapa("processos_minimo", "Só o app aberto na memória", "Os apps reabrem do zero ao voltar.")
+            etapa("sem_aod", "Sem tela sempre ligada", "Desliga o relógio na tela apagada.")
         etapa("sem_busca_wifi", "Sem busca escondida de Wi-Fi/Bluetooth", "Menos rádio ligado à toa.")
         etapa("sem_atualizacao_auto", "Sem download de atualização no meio do uso", "Você atualiza quando quiser.")
     if maximo:  # "Deixar no máximo": tudo marcado (o que o modelo recusa continua desmarcado logo abaixo)
@@ -1187,7 +1207,7 @@ TITULOS_EXTRA = {
     "xiaomi_interface_leve": ("Interface leve (Xiaomi)", "Tira o desfoque pesado (vale após reiniciar)."),
     "fantasmas": ("Fim dos processos fantasmas", "Para de matar apps em segundo plano."),
 }
-REINICIAR = {"faxina_lite", "resolucao_fhd",
+REINICIAR = {"faxina_lite", "resolucao_fhd", "faxina_ultra", "processos_minimo",
              "xiaomi_interface_leve", "congelador", "fantasmas", "mais_processos", "menos_processos", "faxina_marca",
              "joyose"}
 
@@ -1196,7 +1216,8 @@ ETAPAS = {"compilar_mais_usados", "dexopt", "art_cleanup", "fantasmas", "congela
           "sistema_leve", "armazenamento", "menos_processos", "mais_processos", "animacoes_rapidas", "aviso_calor",
           "faxina_marca", "camera", "dns_anuncios", "xiaomi_interface_leve", "economia_off", "joyose",
           "destravar_video", "domar_pesados", "hz_maximo", "faxina_lite", "animacoes_zero", "sem_desfoque",
-          "resolucao_fhd", "sem_busca_wifi", "sem_atualizacao_auto"}
+          "resolucao_fhd", "sem_busca_wifi", "sem_atualizacao_auto", "resolucao_hd", "faxina_ultra", "so_usados",
+          "processos_minimo", "sem_aod"}
 
 
 def comparar_notas(antes: dict[str, Any], depois: dict[str, Any]) -> dict[str, Any]:
@@ -1301,7 +1322,10 @@ NOMES_ETAPA = {
     "hz_maximo": "Travando a tela na taxa máxima", "faxina_lite": "Tirando tudo o que não é essencial",
     "animacoes_zero": "Desligando as animações", "sem_desfoque": "Desligando o desfoque",
     "resolucao_fhd": "Passando a tela para Full HD", "sem_busca_wifi": "Desligando buscas escondidas",
-    "sem_atualizacao_auto": "Segurando atualizações automáticas", "dns_anuncios": "Ligando o bloqueio de anúncios",
+    "sem_atualizacao_auto": "Segurando atualizações automáticas", "resolucao_hd": "Passando a tela para HD",
+    "faxina_ultra": "Tirando tudo o que pesa", "so_usados": "Segurando apps que você não usa",
+    "processos_minimo": "Liberando a memória", "sem_aod": "Desligando a tela sempre ligada",
+    "dns_anuncios": "Ligando o bloqueio de anúncios",
     "esquecidos": "Fazendo apps esquecidos dormirem", "fantasmas": "Liberando apps em segundo plano",
     "mais_processos": "Mais apps abertos ao mesmo tempo", "xiaomi_interface_leve": "Deixando a interface leve",
     "animacoes_rapidas": "Acelerando as animações", "armazenamento": "Manutenção do armazenamento",
@@ -1381,14 +1405,19 @@ def _aplicar_etapas(ap, ids: list[str], progresso: Progresso, cancelar_tudo) -> 
                 r = compilar_apps(ap, "completa", alvos_compilacao(ap, "sistema"), cancelar=cancelar)
                 ok = not r["falhas"]
                 detalhe = _resumo_compilacao(r)
-            elif ident == "faxina_lite":
+            elif ident in ("faxina_lite", "faxina_ultra"):
                 from celscan.acoes import faxina
 
-                r = faxina.remover_apps(ap, faxina.alvos_lite(ap), cancelar=cancelar)
+                r = faxina.remover_apps(ap, faxina.alvos_lite(ap, ident == "faxina_ultra"), cancelar=cancelar)
                 ok = all(x["ok"] for x in r["apps"])
                 detalhe = _resumo_remocao(r, faxina)
-            elif ident == "resolucao_fhd":
-                r = resolucao_fhd(ap)
+            elif ident == "so_usados":
+                r = so_usados(ap)
+                ok = all(x["ok"] for x in r["apps"])
+                detalhe = f"{sum(x['ok'] for x in r['apps'])} app(s) só rodam abertos"
+                desfazer_ids += [i for i in r["desfazer_ids"] if i]
+            elif ident in ("resolucao_fhd", "resolucao_hd"):
+                r = resolucao_fhd(ap, 720 if ident == "resolucao_hd" else 1080)
                 ok = r["ok"]
                 detalhe = r["detalhe"]
                 if r.get("desfazer_id"):
@@ -1526,7 +1555,7 @@ def _wm(texto: str) -> tuple[str | None, str | None]:
     return (fis.group(1) if fis else None), (forc.group(1) if forc else None)
 
 
-def _resolucao_alvo(ap) -> tuple[str, int | None, str | None, str | None] | None:
+def _resolucao_alvo(ap, lado: int = 1080) -> tuple[str, int | None, str | None, str | None] | None:
     """Tela maior que Full HD (ex.: 1220x2712 do Redmi Note 14 Pro) -> ('1080x2400', densidade nova, antigos)."""
     fis, forc = _wm(ap.sh("wm size"))
     m = re.match(r"(\d+)x(\d+)$", fis or "")
@@ -1534,29 +1563,46 @@ def _resolucao_alvo(ap) -> tuple[str, int | None, str | None, str | None] | None
         return None
     w, h = int(m.group(1)), int(m.group(2))
     curto, longo = min(w, h), max(w, h)
-    if curto <= 1080:
+    if curto <= lado:
         return None
-    fator = 1080 / curto
+    fator = lado / curto
     novo_longo = int(round(longo * fator / 2) * 2)
-    tam = f"1080x{novo_longo}" if w < h else f"{novo_longo}x1080"
+    tam = f"{lado}x{novo_longo}" if w < h else f"{novo_longo}x{lado}"
     dfis, dforc = _wm(ap.sh("wm density"))
     dens = int(int(dforc or dfis) * fator) if (dforc or dfis or "").isdigit() else None
     return tam, dens, forc, dforc
 
 
-def resolucao_fhd(ap) -> dict[str, Any]:
+def resolucao_fhd(ap, lado: int = 1080) -> dict[str, Any]:
     """Tela 1.5K/2K -> Full HD com a mesma proporção e o mesmo tamanho de letra (wm size + wm density).
     Reversível: o ponto de restauração volta os valores de fábrica."""
-    alvo = _resolucao_alvo(ap)
+    alvo = _resolucao_alvo(ap, lado)
     if not alvo:
-        return {"ok": True, "detalhe": "a tela já é Full HD ou menor"}
+        return {"ok": True, "detalhe": "a tela já está nesse tamanho ou menor"}
     tam, dens, tam_antes, dens_antes = alvo
     desfazer = [{"tipo": "wm", "chave": "size", "anterior": tam_antes},
                 {"tipo": "wm", "chave": "density", "anterior": dens_antes}]
-    pasta = quarentena.criar_ajuste(ap, "resolucao_fhd", "Resolução Full HD", desfazer)
+    pasta = quarentena.criar_ajuste(ap, "resolucao", f"Resolução {lado}p", desfazer)
     ap.sh(f"wm size {tam}", erro=True)
     if dens:
         ap.sh(f"wm density {dens}", erro=True)
     ok = _wm(ap.sh("wm size"))[1] == tam
     return {"ok": ok, "detalhe": f"{tam}" + (f", densidade {dens}" if dens else "") if ok else
             "o Android não aceitou trocar a resolução", "desfazer_id": pasta.name}
+
+
+# ---------------------------------------------------------------------------------------------- modo ultra
+
+# nunca segurar: mensagens, bancos/carteiras, despertador e transporte (a notificação não pode atrasar)
+_SEMPRE_LIVRES = re.compile(
+    r"whatsapp|telegram|signal|messenger|discord|skype|teams|zoom|\.gm$|outlook|"
+    r"bank|banco|\.nu\.|gov\.|itau|bradesco|santander|caixa|nubank|inter|picpay|mercadopago|bb\.|sicoob|sicredi|c6|neon|"
+    r"clock|alarm|despert|uber|99app|ifood|waze|maps|spotify|deezer|music", re.I)
+
+
+def so_usados(ap, dias: int = 3) -> dict[str, Any]:
+    """Modo Ultra: só roda escondido o que foi aberto nos últimos dias; o resto só funciona aberto."""
+    alvos = [x["pacote"] for x in esquecidos(ap, dias) if not _SEMPRE_LIVRES.search(x["pacote"])]
+    r1 = segundo_plano(ap, alvos)
+    r2 = dormir(ap, [x["pacote"] for x in r1["apps"] if x["ok"]], "restricted")
+    return {"apps": r1["apps"], "desfazer_ids": [r1["desfazer_id"], r2["desfazer_id"]]}

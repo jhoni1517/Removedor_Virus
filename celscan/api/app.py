@@ -458,6 +458,7 @@ class PedidoLogo(BaseModel):
 class PedidoAnalise(BaseModel):
     serial: str
     maximo: bool = False  # "Deixar no máximo": todas as etapas marcadas
+    ultra: bool = False  # Modo Ultra: Lite + tela HD, só apps usados rodam escondidos
     lite: bool = False  # Modo Lite: o mais leve possível (faxina forte, sem animação, Full HD)
 
 
@@ -1350,7 +1351,7 @@ def criar_app(token: str | None = None, observar: bool = True) -> FastAPI:
         tela (a análise lê a compilação de todos os apps e pode levar 1 minuto)."""
         ap = livre(p.serial)
         return nova_tarefa("turbo_analise", p.serial,
-                           lambda progresso, _c: turbo.receita(ap, progresso, p.maximo, p.lite))
+                           lambda progresso, _c: turbo.receita(ap, progresso, p.maximo, p.lite, p.ultra))
 
     @app.post("/api/turbo/receita")
     def turbo_aplicar_receita(p: PedidoTurboReceita) -> dict[str, Any]:

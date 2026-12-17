@@ -37,7 +37,8 @@ def test_resolucao_ja_full_hd():
 
 
 def test_lite_nao_tira_o_que_guarda_dados(monkeypatch):
-    apps = [{"pacote": p, "ativo": True} for p in ("com.miui.msa.global", "com.miui.notes", "com.miui.weather2")]
+    nomes = ("com.miui.msa.global", "com.miui.notes", "com.miui.weather2")
+    apps = [{"pacote": p, "ativo": True, "grupo": "x"} for p in nomes]
     monkeypatch.setattr(faxina, "apps_da_marca", lambda ap: {"apps": apps})
     assert faxina.alvos_lite(None) == ["com.miui.msa.global", "com.miui.weather2"]
 
@@ -67,3 +68,27 @@ def test_domar_pesados_so_redes_e_lojas():
     ap = Pesados()
     r = destravar.domar_pesados(ap)
     assert r["domados"] == ["Instagram"] and "com.whatsapp" not in ap.ops and r["desfazer_id"]
+
+
+def test_resolucao_hd():
+    ap = Tela()
+    assert turbo.resolucao_fhd(ap, 720)["ok"] and ap.forc_tam == "720x1600"
+
+
+def test_ultra_nao_segura_mensagens_nem_banco(monkeypatch):
+    monkeypatch.setattr(turbo, "esquecidos", lambda ap, dias: [{"pacote": p} for p in (
+        "com.whatsapp", "com.nu.production", "br.com.itau", "com.jogo.qualquer", "com.google.android.deskclock")])
+    pegos = []
+    monkeypatch.setattr(turbo, "segundo_plano", lambda ap, ps: pegos.extend(ps) or
+                        {"apps": [{"pacote": p, "ok": True} for p in ps], "desfazer_id": "x"})
+    monkeypatch.setattr(turbo, "dormir", lambda ap, ps, nivel: {"apps": [], "desfazer_id": None})
+    turbo.so_usados(None)
+    assert pegos == ["com.jogo.qualquer"]
+
+
+def test_lite_sem_ultra_nao_tira_app_google(monkeypatch):
+    apps = [{"pacote": "com.google.android.googlequicksearchbox", "ativo": True, "grupo": "ultra"},
+            {"pacote": "com.miui.msa.global", "ativo": True, "grupo": "anuncios"}]
+    monkeypatch.setattr(faxina, "apps_da_marca", lambda ap: {"apps": apps})
+    assert faxina.alvos_lite(None) == ["com.miui.msa.global"]
+    assert len(faxina.alvos_lite(None, ultra=True)) == 2

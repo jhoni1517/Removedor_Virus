@@ -85,12 +85,14 @@ export default function Inicio({ irPara }: { irPara: (secao: "varredura" | "otim
     return () => { vivo = false; };
   }, [d?.serial]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function deixarRapido(lite = false) {
+  async function deixarRapido(nivel: "normal" | "lite" | "ultra" = "normal") {
     if (!d) return;
+    const lite = nivel === "lite", ultra = nivel === "ultra";
+    if (ultra && !window.confirm("Modo Ultra: tudo do Modo Lite e mais: tela em HD (um pouco menos nítida), some o app Google (Discover, Ok Google) e o Google Fotos, e os apps que você não abriu nos últimos 3 dias só funcionam abertos (mensagens, bancos e despertador ficam livres). Tudo volta em Ferramentas avançadas › Pontos de restauração. Continuar?")) return;
     if (lite && !window.confirm("Modo Lite: some o Clima, Drive, Bem-estar digital, tradução e IA da Xiaomi, as animações e o desfoque, e a tela passa para Full HD. Tudo volta em Ferramentas avançadas › Pontos de restauração. Continuar?")) return;
     setOcupado(true);
     try {
-      const a = await esperar(await api<Tarefa<Analise>>("/turbo/receita/analisar", { corpo: { serial: d.serial, maximo: true, lite } }));
+      const a = await esperar(await api<Tarefa<Analise>>("/turbo/receita/analisar", { corpo: { serial: d.serial, maximo: true, lite, ultra } }));
       if (a.estado !== "concluida" || !a.resultado) { avisar({ tipo: "erro", texto: a.erro ?? "Não consegui medir o celular." }); return; }
       const etapas = a.resultado.etapas.filter((e) => e.marcada && e.id !== "aviso_calor").map((e) => e.id);
       if (!etapas.length) { avisar({ tipo: "ok", texto: "Nada para mudar: este celular já está no máximo." }); return; }
@@ -218,9 +220,10 @@ export default function Inicio({ irPara }: { irPara: (secao: "varredura" | "otim
             )}
             <div className="inicio-acoes">
               <button className="botao-grande" onClick={() => deixarRapido()} disabled={trabalhando}>{trabalhando ? "Trabalhando…" : "Deixar rápido"}</button>
-              {!trabalhando && <button className="botao-contorno" onClick={() => deixarRapido(true)}>Modo Lite</button>}
+              {!trabalhando && <button className="botao-contorno" onClick={() => deixarRapido("lite")}>Modo Lite</button>}
             </div>
-            {!trabalhando && <p className="inicio-nota"><b>Modo Lite</b> é o mais leve possível: tira tudo o que roda escondido e não é essencial, desliga animações e desfoque e passa a tela para Full HD.</p>}
+            {!trabalhando && <p className="inicio-nota"><b>Modo Lite</b> é o mais leve possível: tira tudo o que roda escondido e não é essencial, desliga animações e desfoque e passa a tela para Full HD.{" "}
+              <button className="botao-texto" onClick={() => deixarRapido("ultra")}>Ainda travando? Modo Ultra</button></p>}
           </>
         )}
 
