@@ -16,6 +16,8 @@ interface Aplicacao {
   depois?: { problemas: Problema[] };
   titulos?: Record<string, string>;
 }
+interface Causa { id: string; titulo: string; explicacao: string; fazer: string }
+interface Gravacao { causas: Causa[]; arquivo: string; segundos: number }
 interface Guia { itens: { id: string; titulo: string; ok: boolean | null; como: string }[]; pronto: boolean }
 interface Ficha { nome?: string; modelo?: string; bateria_c?: number | null; bateria_saude?: number | string | null; ram_gb?: number | null; ram_livre_gb?: number | null }
 
@@ -67,6 +69,9 @@ export default function Inicio({ irPara }: { irPara: (secao: "varredura" | "otim
   const [destravando, setDestravando] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [guia, setGuia] = useState<Guia | null>(null);
+  const [gravando, setGravando] = useState(false);
+  const [lendo, setLendo] = useState(false);
+  const [gravacao, setGravacao] = useState<Gravacao | null>(null);
   const conferirGuia = (serial: string) => api<Guia>(`/guia?serial=${encodeURIComponent(serial)}`).then(setGuia).catch(() => undefined);
 
   const analise = useUltimaTarefa<Analise>(d?.serial ?? "", "turbo_analise");
@@ -113,6 +118,22 @@ export default function Inicio({ irPara }: { irPara: (secao: "varredura" | "otim
     } catch (e) {
       avisar({ tipo: "erro", texto: (e as Error).message });
     } finally { setDestravando(null); }
+  }
+
+  async function caixaPreta() {
+    if (!d) return;
+    try {
+      if (!gravando) {
+        await api("/caixa-preta/comecar", { corpo: { serial: d.serial } });
+        setGravacao(null); setGravando(true);
+      } else {
+        setLendo(true);
+        setGravacao(await api<Gravacao>("/caixa-preta/terminar", { corpo: { serial: d.serial } }));
+        setGravando(false);
+      }
+    } catch (e) {
+      avisar({ tipo: "erro", texto: (e as Error).message });
+    } finally { setLendo(false); }
   }
 
   async function reiniciar() {
@@ -238,6 +259,28 @@ export default function Inicio({ irPara }: { irPara: (secao: "varredura" | "otim
               </button>
             ))}
           </div>
+        </div>
+
+        <div className="inicio-apps">
+          <h2>Trava sempre na mesma hora?</h2>
+          {gravando ? (
+            <p className="inicio-nota">Gravando. Faça o celular travar agora (por exemplo: anime em tela cheia e mexa no volume). Se ele reiniciar, espere voltar e então toque em <b>Parar e ver o que foi</b>.</p>
+          ) : !gravacao && (
+            <p className="inicio-nota">A caixa-preta grava o que o Android registra enquanto trava e diz em português o que derrubou o celular.</p>
+          )}
+          <div className="inicio-acoes" style={{ marginTop: 12 }}>
+            <button className={gravando ? "botao-grande" : "botao-contorno"} onClick={caixaPreta} disabled={lendo || trabalhando}>
+              {lendo ? "Lendo os registros…" : gravando ? "Parar e ver o que foi" : "Gravar o travamento"}
+            </button>
+          </div>
+          {gravacao && (
+            <div className="causas">
+              {gravacao.causas.map((c) => (
+                <div key={c.id}><h3>{c.titulo}</h3><p>{c.explicacao}</p><p><b>O que fazer:</b> {c.fazer}</p></div>
+              ))}
+              <p className="inicio-nota">Relatório completo salvo em {gravacao.arquivo}</p>
+            </div>
+          )}
         </div>
 
         <p className="inicio-rodape">

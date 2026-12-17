@@ -670,3 +670,8 @@ h3 { font-stretch: 108%; }
 .botao-contorno { padding: 14px 26px; border-radius: 999px; color: var(--tinta); font-size: 1.05rem; font-weight: 650; box-shadow: inset 0 0 0 2px var(--tinta); }
 .botao-contorno:hover { background: var(--tinta); color: var(--papel); }
 .inicio-nota b { color: var(--tinta); font-weight: 650; }
+.causas { margin-top: 18px; display: grid; gap: 14px; max-width: 600px; }
+.causas > div { padding-left: 14px; border-left: 3px solid var(--atencao); }
+.causas h3 { margin: 0; font-size: 1.05rem; font-weight: 650; }
+.causas p { margin: 4px 0 0; color: var(--fraco); line-height: 1.5; }
+.causas b { color: var(--tinta); font-weight: 600; }

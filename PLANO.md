@@ -9,6 +9,13 @@ Base: a v3 está sólida e testada (ver `AUDITORIA.md`). O salto para o Studio �
 (funções ❌ da auditoria). **Nada do que existe será jogado fora**: `core/analise/acoes` viram os
 plugins do motor; as telas React migram de pywebview para Tauri.
 
+## Beta 4.0.0b4 (17/12/2026) — Caixa-preta
+
+- "Gravar o travamento" na tela inicial: limpa os logs, a pessoa reproduz o travamento, e o CelScan lê o dropbox do
+  Android (crash, ANR, watchdog, tombstone, restart), logcat filtrado (memória/lmkd, MediaCodec, GPU kgsl/mali,
+  SurfaceFlinger, calor, troca de Hz) e uptime (reinício inteiro). Veredito em português + relatório .txt em
+  ~/.celscan/caixa_preta. Nada é alterado no celular.
+
 ## Beta 4.0.0b3 (17/12/2026) — Modo Ultra
 
 - Link "Ainda travando? Modo Ultra" (receita `ultra=True`): tudo do Lite + `resolucao_hd` (720p no lugar do Full HD),

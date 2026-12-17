@@ -1685,6 +1685,18 @@ def criar_app(token: str | None = None, observar: bool = True) -> FastAPI:
             return r
         return nova_tarefa("destravar", p.serial, rodar)
 
+    @app.post("/api/caixa-preta/comecar")
+    def caixa_comecar(p: PedidoSerial) -> dict[str, Any]:
+        from celscan.acoes import caixa_preta
+
+        return _turbo(caixa_preta.comecar, livre(p.serial))
+
+    @app.post("/api/caixa-preta/terminar")
+    def caixa_terminar(p: PedidoSerial) -> dict[str, Any]:
+        from celscan.acoes import caixa_preta
+
+        return _turbo(caixa_preta.terminar, livre(p.serial))
+
     @app.post("/api/turbo/reiniciar")
     def turbo_reiniciar(p: PedidoSerial) -> dict[str, Any]:
         _turbo(destravar.reiniciar, livre(p.serial))
