@@ -458,6 +458,7 @@ class PedidoLogo(BaseModel):
 class PedidoAnalise(BaseModel):
     serial: str
     maximo: bool = False  # "Deixar no máximo": todas as etapas marcadas
+    lite: bool = False  # Modo Lite: o mais leve possível (faxina forte, sem animação, Full HD)
 
 
 class PedidoAssinaturas(BaseModel):
@@ -1348,7 +1349,8 @@ def criar_app(token: str | None = None, observar: bool = True) -> FastAPI:
         """Mesma análise do GET, mas como tarefa: o andamento aparece em tempo real e não se perde ao trocar de
         tela (a análise lê a compilação de todos os apps e pode levar 1 minuto)."""
         ap = livre(p.serial)
-        return nova_tarefa("turbo_analise", p.serial, lambda progresso, _c: turbo.receita(ap, progresso, p.maximo))
+        return nova_tarefa("turbo_analise", p.serial,
+                           lambda progresso, _c: turbo.receita(ap, progresso, p.maximo, p.lite))
 
     @app.post("/api/turbo/receita")
     def turbo_aplicar_receita(p: PedidoTurboReceita) -> dict[str, Any]:

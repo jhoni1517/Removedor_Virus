@@ -658,7 +658,7 @@ h3 { font-stretch: 108%; }
 .chips button[aria-busy="true"] { opacity: 1; background: var(--destaque-suave); color: var(--destaque); box-shadow: none; }
 .inicio-rodape { display: flex; gap: 22px; margin-top: 30px; font-size: .95rem; }
 
-.feitos { margin: 20px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; max-height: 300px; overflow: auto; }
+.feitos { margin: 20px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
 .feitos li { display: flex; gap: 10px; font-size: 1rem; }
 .feitos li > span:first-child { width: 1.2em; color: var(--ok); font-weight: 700; flex-shrink: 0; }
 .feitos li.falhou { color: var(--fraco); }
@@ -667,3 +667,6 @@ h3 { font-stretch: 108%; }
 .falta { margin-top: 22px; padding: 14px 16px; border-radius: 14px; background: var(--atencao-suave); color: var(--tinta); font-size: .95rem; display: grid; gap: 4px; max-width: 560px; }
 .falta span { color: var(--fraco); }
 .falta .botao-texto { justify-self: start; margin-top: 4px; }
+.botao-contorno { padding: 14px 26px; border-radius: 999px; color: var(--tinta); font-size: 1.05rem; font-weight: 650; box-shadow: inset 0 0 0 2px var(--tinta); }
+.botao-contorno:hover { background: var(--tinta); color: var(--papel); }
+.inicio-nota b { color: var(--tinta); font-weight: 650; }

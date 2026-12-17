@@ -85,11 +85,12 @@ export default function Inicio({ irPara }: { irPara: (secao: "varredura" | "otim
     return () => { vivo = false; };
   }, [d?.serial]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function deixarRapido() {
+  async function deixarRapido(lite = false) {
     if (!d) return;
+    if (lite && !window.confirm("Modo Lite: some o Clima, Drive, Bem-estar digital, tradução e IA da Xiaomi, as animações e o desfoque, e a tela passa para Full HD. Tudo volta em Ferramentas avançadas › Pontos de restauração. Continuar?")) return;
     setOcupado(true);
     try {
-      const a = await esperar(await api<Tarefa<Analise>>("/turbo/receita/analisar", { corpo: { serial: d.serial, maximo: true } }));
+      const a = await esperar(await api<Tarefa<Analise>>("/turbo/receita/analisar", { corpo: { serial: d.serial, maximo: true, lite } }));
       if (a.estado !== "concluida" || !a.resultado) { avisar({ tipo: "erro", texto: a.erro ?? "Não consegui medir o celular." }); return; }
       const etapas = a.resultado.etapas.filter((e) => e.marcada && e.id !== "aviso_calor").map((e) => e.id);
       if (!etapas.length) { avisar({ tipo: "ok", texto: "Nada para mudar: este celular já está no máximo." }); return; }
@@ -187,7 +188,7 @@ export default function Inicio({ irPara }: { irPara: (secao: "varredura" | "otim
           <>
             <h1>{certos === feito.etapas.length ? "Pronto, ficou mais leve" : `Feito: ${certos} de ${feito.etapas.length} melhorias`}</h1>
             <ul className="feitos">
-              {feito.etapas.map((e) => (
+              {[...feito.etapas].sort((a, b) => Number(b.ok) - Number(a.ok)).map((e) => (
                 <li key={e.id} className={e.ok ? "" : "falhou"}>
                   <span aria-label={e.ok ? "funcionou" : "não funcionou"}>{e.ok ? "✓" : "–"}</span>
                   <span>{titulos[e.id] ?? e.id}{!e.ok && e.detalhe ? <small>{e.detalhe}</small> : null}</span>
@@ -196,7 +197,7 @@ export default function Inicio({ irPara }: { irPara: (secao: "varredura" | "otim
             </ul>
             <div className="inicio-acoes">
               {precisaReiniciar && <button className="botao-grande" onClick={reiniciar}>Reiniciar o celular</button>}
-              <button className="botao-texto" onClick={deixarRapido} disabled={trabalhando}>Fazer de novo</button>
+              <button className="botao-texto" onClick={() => deixarRapido()} disabled={trabalhando}>Fazer de novo</button>
             </div>
             {precisaReiniciar && <p className="inicio-nota">Reinicie para valer tudo. Dá para desfazer qualquer mudança em Ferramentas avançadas › Pontos de restauração.</p>}
           </>
@@ -216,8 +217,10 @@ export default function Inicio({ irPara }: { irPara: (secao: "varredura" | "otim
               </div>
             )}
             <div className="inicio-acoes">
-              <button className="botao-grande" onClick={deixarRapido} disabled={trabalhando}>{trabalhando ? "Trabalhando…" : "Deixar rápido"}</button>
+              <button className="botao-grande" onClick={() => deixarRapido()} disabled={trabalhando}>{trabalhando ? "Trabalhando…" : "Deixar rápido"}</button>
+              {!trabalhando && <button className="botao-contorno" onClick={() => deixarRapido(true)}>Modo Lite</button>}
             </div>
+            {!trabalhando && <p className="inicio-nota"><b>Modo Lite</b> é o mais leve possível: tira tudo o que roda escondido e não é essencial, desliga animações e desfoque e passa a tela para Full HD.</p>}
           </>
         )}
 

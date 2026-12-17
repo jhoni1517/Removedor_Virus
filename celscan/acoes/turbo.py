@@ -657,6 +657,13 @@ AJUSTES: tuple[Ajuste, ...] = (
            "Telas abrem e fecham na metade do tempo (sensação de celular mais rápido).",
            tuple(("settings", "global", k, "0.5") for k in
                  ("window_animation_scale", "transition_animation_scale", "animator_duration_scale")), opcional=False),
+    Ajuste("animacoes_zero", "Desempenho", "Sem animações",
+           "Telas abrem na hora, sem animação nenhuma (o mais leve possível).",
+           tuple(("settings", "global", k, "0") for k in
+                 ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"))),
+    Ajuste("sem_desfoque", "Interface", "Sem desfoque nas janelas",
+           "Desliga o efeito de vidro embaçado atrás de menus e da barra (pesa na placa de vídeo).",
+           (("settings", "global", "disable_window_blurs", "1"),), sdk_min=31),
     Ajuste("dados_repouso_wifi", "Bateria e rede", "Dados móveis em repouso no Wi-Fi",
            "O rádio de dados móveis dorme enquanto você está no Wi-Fi (economiza bateria).",
            (("settings", "global", "mobile_data_always_on", "0"),), opcional=False,
@@ -1058,7 +1065,7 @@ def _passo(progresso: Progresso, n: int, detalhe: str = "") -> None:
                    "total": len(PASSOS_ANALISE), "estimativa_s": max(5, 50 - n * 12)})
 
 
-def receita(ap, progresso: Progresso = None, maximo: bool = False) -> dict[str, Any]:
+def receita(ap, progresso: Progresso = None, maximo: bool = False, lite: bool = False) -> dict[str, Any]:
     """Plano de otimização feito para ESTE celular, a partir do que foi medido agora."""
     _passo(progresso, 0, "modelo, Android, RAM e temperatura")
     from concurrent.futures import ThreadPoolExecutor
@@ -1139,6 +1146,18 @@ def receita(ap, progresso: Progresso = None, maximo: bool = False) -> dict[str, 
     _passo(progresso, 4)
     from celscan.acoes import compat
 
+    if lite:  # Modo Lite: o mais leve possível (troca a faxina e as animações pelas versões fortes)
+        maximo = True
+        etapas[:] = [e for e in etapas if e["id"] not in ("faxina_marca", "animacoes_rapidas")]
+        etapa("faxina_lite", "Tirar tudo o que não é essencial", "Apps da marca e do Google que ficam rodando "
+              "escondidos (anúncios, clima, tradução, IA, Drive, Bem-estar…). Notas, backup e arquivos ficam.")
+        etapa("animacoes_zero", "Sem animações", "As telas abrem na hora.")
+        etapa("sem_desfoque", "Sem desfoque nas janelas", "Menos peso na placa de vídeo em menus e na barra.")
+        if _resolucao_alvo(ap):
+            etapa("resolucao_fhd", "Resolução Full HD", "A tela passa de 1.5K para Full HD: a placa de vídeo "
+                  "desenha ~30% menos pontos (quase não dá para ver a diferença).")
+        etapa("sem_busca_wifi", "Sem busca escondida de Wi-Fi/Bluetooth", "Menos rádio ligado à toa.")
+        etapa("sem_atualizacao_auto", "Sem download de atualização no meio do uso", "Você atualiza quando quiser.")
     if maximo:  # "Deixar no máximo": tudo marcado (o que o modelo recusa continua desmarcado logo abaixo)
         for e in etapas:
             if e["id"] != "aviso_calor":
@@ -1168,14 +1187,16 @@ TITULOS_EXTRA = {
     "xiaomi_interface_leve": ("Interface leve (Xiaomi)", "Tira o desfoque pesado (vale após reiniciar)."),
     "fantasmas": ("Fim dos processos fantasmas", "Para de matar apps em segundo plano."),
 }
-REINICIAR = {"xiaomi_interface_leve", "congelador", "fantasmas", "mais_processos", "menos_processos", "faxina_marca",
+REINICIAR = {"faxina_lite", "resolucao_fhd",
+             "xiaomi_interface_leve", "congelador", "fantasmas", "mais_processos", "menos_processos", "faxina_marca",
              "joyose"}
 
 
 ETAPAS = {"compilar_mais_usados", "dexopt", "art_cleanup", "fantasmas", "congelador", "esquecidos",
           "sistema_leve", "armazenamento", "menos_processos", "mais_processos", "animacoes_rapidas", "aviso_calor",
           "faxina_marca", "camera", "dns_anuncios", "xiaomi_interface_leve", "economia_off", "joyose",
-          "destravar_video", "domar_pesados", "hz_maximo"}
+          "destravar_video", "domar_pesados", "hz_maximo", "faxina_lite", "animacoes_zero", "sem_desfoque",
+          "resolucao_fhd", "sem_busca_wifi", "sem_atualizacao_auto"}
 
 
 def comparar_notas(antes: dict[str, Any], depois: dict[str, Any]) -> dict[str, Any]:
@@ -1277,7 +1298,10 @@ NOMES_ETAPA = {
     "Compilando seus apps mais usados", "faxina_marca": "Tirando apps inúteis da marca", "camera":
     "Otimizando a câmera", "economia_off": "Desligando o modo economia", "joyose": "Desativando o Joyose",
     "destravar_video": "Destravando os apps de vídeo", "domar_pesados": "Segurando redes sociais e lojas",
-    "hz_maximo": "Travando a tela na taxa máxima", "dns_anuncios": "Ligando o bloqueio de anúncios",
+    "hz_maximo": "Travando a tela na taxa máxima", "faxina_lite": "Tirando tudo o que não é essencial",
+    "animacoes_zero": "Desligando as animações", "sem_desfoque": "Desligando o desfoque",
+    "resolucao_fhd": "Passando a tela para Full HD", "sem_busca_wifi": "Desligando buscas escondidas",
+    "sem_atualizacao_auto": "Segurando atualizações automáticas", "dns_anuncios": "Ligando o bloqueio de anúncios",
     "esquecidos": "Fazendo apps esquecidos dormirem", "fantasmas": "Liberando apps em segundo plano",
     "mais_processos": "Mais apps abertos ao mesmo tempo", "xiaomi_interface_leve": "Deixando a interface leve",
     "animacoes_rapidas": "Acelerando as animações", "armazenamento": "Manutenção do armazenamento",
@@ -1357,6 +1381,18 @@ def _aplicar_etapas(ap, ids: list[str], progresso: Progresso, cancelar_tudo) -> 
                 r = compilar_apps(ap, "completa", alvos_compilacao(ap, "sistema"), cancelar=cancelar)
                 ok = not r["falhas"]
                 detalhe = _resumo_compilacao(r)
+            elif ident == "faxina_lite":
+                from celscan.acoes import faxina
+
+                r = faxina.remover_apps(ap, faxina.alvos_lite(ap), cancelar=cancelar)
+                ok = all(x["ok"] for x in r["apps"])
+                detalhe = _resumo_remocao(r, faxina)
+            elif ident == "resolucao_fhd":
+                r = resolucao_fhd(ap)
+                ok = r["ok"]
+                detalhe = r["detalhe"]
+                if r.get("desfazer_id"):
+                    desfazer_ids.append(r["desfazer_id"])
             elif ident == "faxina_marca":
                 from celscan.acoes import faxina
 
@@ -1479,3 +1515,48 @@ def monitor(ap, pacote: str | None = None) -> dict[str, Any]:
     if pacote:
         exigir_pacote(pacote)
     return montar_monitor(ap.sh(_monitor_cmd(pacote), timeout=20))
+
+
+# ---------------------------------------------------------------------------------------------- resolução
+
+
+def _wm(texto: str) -> tuple[str | None, str | None]:
+    fis = re.search(r"Physical \w+:\s*(\S+)", texto)
+    forc = re.search(r"Override \w+:\s*(\S+)", texto)
+    return (fis.group(1) if fis else None), (forc.group(1) if forc else None)
+
+
+def _resolucao_alvo(ap) -> tuple[str, int | None, str | None, str | None] | None:
+    """Tela maior que Full HD (ex.: 1220x2712 do Redmi Note 14 Pro) -> ('1080x2400', densidade nova, antigos)."""
+    fis, forc = _wm(ap.sh("wm size"))
+    m = re.match(r"(\d+)x(\d+)$", fis or "")
+    if not m or forc:
+        return None
+    w, h = int(m.group(1)), int(m.group(2))
+    curto, longo = min(w, h), max(w, h)
+    if curto <= 1080:
+        return None
+    fator = 1080 / curto
+    novo_longo = int(round(longo * fator / 2) * 2)
+    tam = f"1080x{novo_longo}" if w < h else f"{novo_longo}x1080"
+    dfis, dforc = _wm(ap.sh("wm density"))
+    dens = int(int(dforc or dfis) * fator) if (dforc or dfis or "").isdigit() else None
+    return tam, dens, forc, dforc
+
+
+def resolucao_fhd(ap) -> dict[str, Any]:
+    """Tela 1.5K/2K -> Full HD com a mesma proporção e o mesmo tamanho de letra (wm size + wm density).
+    Reversível: o ponto de restauração volta os valores de fábrica."""
+    alvo = _resolucao_alvo(ap)
+    if not alvo:
+        return {"ok": True, "detalhe": "a tela já é Full HD ou menor"}
+    tam, dens, tam_antes, dens_antes = alvo
+    desfazer = [{"tipo": "wm", "chave": "size", "anterior": tam_antes},
+                {"tipo": "wm", "chave": "density", "anterior": dens_antes}]
+    pasta = quarentena.criar_ajuste(ap, "resolucao_fhd", "Resolução Full HD", desfazer)
+    ap.sh(f"wm size {tam}", erro=True)
+    if dens:
+        ap.sh(f"wm density {dens}", erro=True)
+    ok = _wm(ap.sh("wm size"))[1] == tam
+    return {"ok": ok, "detalhe": f"{tam}" + (f", densidade {dens}" if dens else "") if ok else
+            "o Android não aceitou trocar a resolução", "desfazer_id": pasta.name}

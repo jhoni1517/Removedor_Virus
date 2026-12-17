@@ -39,6 +39,7 @@ GRUPOS = {
     "google": "Apps do Google pouco usados",
     "opcional": "Só tire se você não usa",
     "avancado": "Avançado (leia antes)",
+    "lite": "Modo Lite (só some no modo mais leve)",
 }
 MARCADOS = ("anuncios", "duplicado", "inutil")  # já vêm marcados: tirar não faz falta a ninguém
 
@@ -123,6 +124,18 @@ LISTAS: dict[str, tuple[AppMarca, ...]] = {
         AppMarca("com.xiaomi.joyose", "Joyose (limitador de jogos)", "avancado",
                  "Controla perfis de jogo e segura a CPU/GPU para não esquentar. Desativar libera desempenho em "
                  "jogos.", "O celular pode esquentar mais em jogo pesado; vigie a temperatura no Turbo."),
+        AppMarca("com.miui.translation.kingsoft", "Tradução Kingsoft", "lite", "Dicionário chinês do sistema."),
+        AppMarca("com.miui.translation.youdao", "Tradução Youdao", "lite", "Dicionário chinês do sistema."),
+        AppMarca("com.miui.translationservice", "Serviço de tradução Mi", "lite", "Tradução da Xiaomi rodando "
+                 "escondida.", "A tradução da Xiaomi (o Google Tradutor continua)."),
+        AppMarca("com.miui.audiomonitor", "Monitor de áudio", "lite", "Vigia o uso do microfone para estatística."),
+        AppMarca("com.xiaomi.mirecycle", "Mi Recycle", "lite", "Programa de reciclagem da Xiaomi (China)."),
+        AppMarca("com.miui.phrase", "Frases rápidas", "lite", "Frases prontas do teclado da Xiaomi."),
+        AppMarca("com.xiaomi.aiasst.vision", "Legendas com IA", "lite", "Legenda automática de vídeos (roda "
+                 "escondido).", "A legenda automática da Xiaomi."),
+        AppMarca("com.xiaomi.aiasst.service", "Assistente de chamadas com IA", "lite",
+                 "Atendente automático de ligações.", "O atendente automático da Xiaomi."),
+        AppMarca("com.miui.greenguard", "Controle dos pais Mi", "lite", "Controle parental da Xiaomi."),
     ),
     "samsung": (
         AppMarca("com.samsung.android.app.spage", "Samsung Free (tela à esquerda)", "anuncios",
@@ -179,6 +192,17 @@ LISTAS: dict[str, tuple[AppMarca, ...]] = {
                  "Instala apps patrocinados na primeira configuração."),
         AppMarca("com.aura.oobe.deutsche", "Instalador de apps da operadora", "anuncios",
                  "Instala apps patrocinados da operadora."),
+        AppMarca("com.google.android.apps.wellbeing", "Bem-estar digital", "lite",
+                 "Conta o tempo de tela o dia todo (roda escondido).", "Os gráficos de tempo de tela e o modo "
+                 "Hora de dormir."),
+        AppMarca("com.google.android.apps.turbo", "Serviços de saúde do dispositivo", "lite",
+                 "Estimativa de bateria do Google.", "A previsão de 'quanto tempo a bateria dura'."),
+        AppMarca("com.google.android.projection.gearhead", "Android Auto", "lite", "Só serve no carro.",
+                 "O Android Auto (instale de novo pela Play Store se usar)."),
+        AppMarca("com.google.android.apps.googleassistant", "Google Assistente (atalho)", "lite",
+                 "Atalho do Assistente.", "O botão do Assistente (a busca do Google continua)."),
+        AppMarca("com.google.android.apps.docs", "Google Drive", "lite", "Sincroniza arquivos escondido.",
+                 "O app do Drive (o backup do WhatsApp no Google continua)."),
     ),
 }
 
@@ -312,3 +336,12 @@ def camera_rapida(ap) -> dict[str, Any]:
     return {"apps": res, "dica": dica,
             "obs": "A câmera abre mais rápido a partir da próxima abertura. Se travar ao trocar de lente, "
                    "reinicie o celular uma vez."}
+
+
+# Modo Lite: tudo o que é seguro tirar, menos o que guarda dado do usuário ou ele usa no dia a dia
+LITE_FORA = {"com.miui.notes", "com.miui.backup", "com.mi.android.globalFileexplorer", "com.miui.screenrecorder",
+             "com.facebook.katana", "com.android.thememanager", "com.duokan.phone.remotecontroller"}
+
+
+def alvos_lite(ap) -> list[str]:
+    return [a["pacote"] for a in apps_da_marca(ap)["apps"] if a["ativo"] and a["pacote"] not in LITE_FORA]

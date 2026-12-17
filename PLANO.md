@@ -9,6 +9,16 @@ Base: a v3 está sólida e testada (ver `AUDITORIA.md`). O salto para o Studio �
 (funções ❌ da auditoria). **Nada do que existe será jogado fora**: `core/analise/acoes` viram os
 plugins do motor; as telas React migram de pywebview para Tauri.
 
+## Beta 4.0.0b2 (17/12/2026) — Modo Lite
+
+- Botão **Modo Lite** na tela inicial (receita `lite=True`): tudo do "Deixar rápido" + `faxina_lite` (todos os apps
+  seguros da lista, inclusive grupo novo "lite": tradução/IA/legendas/monitor de áudio da Xiaomi, Clima, Mi
+  Connect, backup na nuvem Xiaomi, Bem-estar digital, Saúde do dispositivo, Android Auto, Assistente, Drive;
+  ficam Notas, Backup local, Arquivos, Gravador, Temas, Facebook) + `animacoes_zero` + `sem_desfoque`
+  (disable_window_blurs) + `resolucao_fhd` (1.5K → 1080p com densidade proporcional, desfaz pelo ponto de
+  restauração) + `sem_busca_wifi` + `sem_atualizacao_auto`.
+- Lista do resultado mostra tudo, com o que falhou no fim.
+
 ## Beta 4.0.0b1 (17/12/2026) — aparência nova do zero + "Deixar rápido"
 
 - **Aparência nova**: barra no topo (Celular, Vírus, Arquivos, Loja, Ajustes), fonte Bricolage Grotesque, papel
