@@ -93,10 +93,13 @@ jobs:
             dist/CelScan-Setup-*.exe
             dist/CelScan-Portatil-*.zip
 
-      # Publica ao enviar uma tag v* ou ao rodar manualmente (Actions > Run workflow).
-      # Na execução manual, a tag v<versão> é criada automaticamente. Versões beta saem como pré-lançamento.
+      # Publica ao enviar uma tag v*, ao rodar manualmente (Actions > Run workflow) e a cada envio para os ramos
+      # principais: é daqui que a atualização automática do CelScan baixa a versão nova (antes só saía com tag,
+      # e o programa instalado nunca via as versões novas). A tag v<versão> é criada sozinha; beta = pré-lançamento.
       - name: Publicar na página de Releases
-        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        if: >-
+          startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' ||
+          (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/melhorias-v3.3'))
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.versao.outputs.versao }}
