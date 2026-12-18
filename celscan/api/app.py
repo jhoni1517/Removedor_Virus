@@ -455,6 +455,11 @@ class PedidoLogo(BaseModel):
     imagem: str = Field(min_length=20, max_length=3_000_000)  # data:image/...;base64,...
 
 
+class PedidoCameraNova(BaseModel):
+    serial: str
+    zerar: bool = False  # pm clear na câmera: volta as configurações de fábrica (as fotos ficam)
+
+
 class PedidoAnalise(BaseModel):
     serial: str
     maximo: bool = False  # "Deixar no máximo": todas as etapas marcadas
@@ -1672,6 +1677,19 @@ def criar_app(token: str | None = None, observar: bool = True) -> FastAPI:
                         headers={"Content-Disposition": f'attachment; filename="otimizacao_{ident}.pdf"'})
 
     # ---- destravar app / reiniciar / devolver app de fábrica
+    @app.post("/api/turbo/camera-nova")
+    def turbo_camera_nova(p: PedidoCameraNova) -> dict[str, Any]:
+        ap = livre(p.serial)
+
+        def rodar(progresso, _c):
+            progresso({"etapa": "camera", "descricao": "Deixando a câmera como nova", "detalhe": "câmera e galeria",
+                       "atual": None, "total": None, "estimativa_s": 180})
+            r = faxina.camera_nova(ap, p.zerar)
+            _registrar_turbo(p.serial, "Câmera como nova" + (" (configurações zeradas)" if p.zerar else ""))
+            return r
+
+        return nova_tarefa("camera_nova", p.serial, rodar)
+
     @app.post("/api/turbo/destravar-app")
     def turbo_destravar_app(p: PedidoPacoteSerial) -> dict[str, Any]:
         ap = livre(p.serial)

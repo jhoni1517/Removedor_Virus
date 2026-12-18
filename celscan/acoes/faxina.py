@@ -348,8 +348,56 @@ def camera_rapida(ap) -> dict[str, Any]:
                    "reinicie o celular uma vez."}
 
 
+# o que a câmera usa por trás (Xiaomi/HyperOS e outras): se algum foi desativado, a câmera engasga ou falha
+CAMERA_APOIO = ("com.miui.extraphoto", "com.xiaomi.cameratools", "com.miui.mediaeditor", "com.xiaomi.camera.mivi",
+                "com.android.providers.media.module", "com.google.android.providers.media.module",
+                "com.android.camera2", "com.android.cameraextensions", "com.google.android.cameraextensions",
+                "com.miui.gallery")
+
+
+def camera_nova(ap, zerar: bool = False) -> dict[str, Any]:
+    """'Câmera como nova': devolve tudo o que a câmera usa por trás, compila câmera + apoio por completo, tira
+    qualquer limite de segundo plano/bateria e, se pedido, zera as configurações da câmera (as fotos ficam)."""
+    todos = set(re.findall(r"^package:([\w.]+)", ap.sh("pm list packages -u"), re.M))
+    ativos = set(re.findall(r"^package:([\w.]+)", ap.sh("pm list packages -e"), re.M))
+    pacotes = [p for p in (*CAMERAS, *CAMERA_APOIO) if p in todos]
+    reativados = []
+    for p in pacotes:
+        if p not in ativos:  # desativado/desinstalado para o usuário (por faxina antiga ou outro programa)
+            ap.sh(f"cmd package install-existing --user 0 {p}", erro=True)
+            ap.sh(f"pm enable --user 0 {p}", erro=True)
+            reativados.append(p)
+    agora = set(re.findall(r"^package:([\w.]+)", ap.sh("pm list packages -e"), re.M))
+    sdk = int(ap.sh("getprop ro.build.version.sdk").strip() or 0)
+    res = []
+    for p in pacotes:
+        if p not in agora:
+            continue
+        passos: dict[str, Any] = {}
+        ap.sh(f"cmd appops set {p} RUN_ANY_IN_BACKGROUND allow")
+        ap.sh(f"am set-standby-bucket {p} active")
+        ap.sh(f"cmd deviceidle whitelist +{p}")
+        if p in CAMERAS and zerar:
+            passos["zerada"] = "success" in ap.sh(f"pm clear {p}", erro=True).lower()
+        elif sdk >= 34:
+            passos["cache_limpo"] = "success" in ap.sh(f"pm clear --cache-only {p}", erro=True).lower()
+        passos["compilado"] = "Success" in ap.sh(f"cmd package compile -m speed -f {p}", timeout=600, erro=True)
+        ap.sh(f"am force-stop {p}")
+        res.append({"pacote": p, **passos})
+    avisos = []
+    livre = otimizacao.livre_kb(ap)
+    if livre is not None and livre < 8 * 1048576:
+        avisos.append(f"Só {livre / 1048576:.1f} GB livres: com o armazenamento quase cheio a câmera demora a salvar "
+                      "e engasga. Libere espaço (backup das fotos).")
+    if "Override size" in ap.sh("wm size"):
+        avisos.append("A resolução da tela foi mudada (Modo Lite/Ultra). Se a câmera ficar estranha, desfaça "
+                      "'Resolução' em Pontos de restauração.")
+    return {"apps": res, "reativados": reativados, "avisos": avisos}
+
+
 # Modo Lite: tudo o que é seguro tirar, menos o que guarda dado do usuário ou ele usa no dia a dia
-LITE_FORA = {"com.miui.notes", "com.miui.backup", "com.mi.android.globalFileexplorer", "com.miui.screenrecorder",
+LITE_FORA = {*CAMERA_APOIO, "com.miui.notes", "com.miui.backup", "com.mi.android.globalFileexplorer",
+             "com.miui.screenrecorder",
              "com.facebook.katana", "com.android.thememanager", "com.duokan.phone.remotecontroller"}
 
 

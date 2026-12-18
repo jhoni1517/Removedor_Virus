@@ -38,7 +38,7 @@ def test_diagnostico_xiaomi_travando():
     assert {"memoria_xiaomi", "reiniciar", "bloat", "interface", "joyose", "animacoes"} <= set(ids)
     assert "camera" not in ids  # a câmera já está compilada: não acusa
     p = {x["id"]: x for x in r["problemas"]}
-    assert "2 de 4 apps (50%)" in p["sem_compilar"]["prova"] and p["armazenamento"]["gravidade"] == "alta"
+    assert "2 dos 4 apps que você usa (50%)" in p["sem_compilar"]["prova"] and p["armazenamento"]["gravidade"] == "alta"
     assert "Netflix (sem compilar)" in p["video"]["prova"] and p["video"]["etapas"] == ["destravar_video"]
     assert p["bloat"]["prova"].startswith("1 apps") and not p["joyose"]["marcar"]
     assert "Câmera e galeria compiladas" in r["bons"] and r["escrita"] is True
@@ -266,3 +266,10 @@ def test_pular_etapa_vai_para_a_proxima(monkeypatch):
     r = turbo.aplicar_receita(Cel(), ["economia_off"])
     assert r["etapas"][0]["pulada"] and not r["etapas"][0]["ok"]
     assert not turbo.pular_etapa("NINGUEM")
+
+
+def test_verify_de_app_que_ninguem_usa_nao_e_problema():
+    s = {"dexopt": "\n".join(f"  [com.app{i}]\n    status=verify" for i in range(40)), "escrita": "7",
+         "df": "/dev/x 100000000 10000000 90000000 10% /data"}
+    r = destravar.montar(FICHA, s, [], {}, usados_14d={"com.outro"})
+    assert "sem_compilar" not in {p["id"] for p in r["problemas"]}

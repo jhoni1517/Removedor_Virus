@@ -9,6 +9,20 @@ Base: a v3 está sólida e testada (ver `AUDITORIA.md`). O salto para o Studio �
 (funções ❌ da auditoria). **Nada do que existe será jogado fora**: `core/analise/acoes` viram os
 plugins do motor; as telas React migram de pywebview para Tauri.
 
+## Beta 4.0.0b5 (18/12/2026) — pular de verdade, níveis visíveis, câmera como nova
+
+- "Pular esta etapa"/"Parar" agora interrompem comandos longos (bg-dexopt-job, idle-maint): rodam numa thread e o
+  celular recebe cancel-bg-dexopt-job / sm idle-maint abort. A barra mostra "Pulando…".
+- Tela inicial: escolha de nível (Rápido / Lite / Ultra) com a consequência de cada um; tela avançada ganhou
+  "Nível Lite" e "Nível Ultra".
+- "Deixar a câmera como nova" (faxina.camera_nova): religa peças da câmera desativadas (extraphoto, cameratools,
+  mediaeditor, media provider, extensões), compila câmera + apoio em speed, tira limites de bateria/segundo plano
+  (appops allow, balde active, whitelist do doze), limpa cache e, se marcado, zera as configurações da câmera (pm
+  clear; fotos ficam). Avisa armazenamento cheio e resolução alterada. A etapa "camera" da receita usa isso; as
+  peças da câmera nunca saem no Lite/Ultra.
+- Diagnóstico "Apps rodando sem compilar": 'verify' só conta em app usado nos últimos 14 dias (antes acusava 100%
+  porque app nunca aberto fica em verify por natureza).
+
 ## Beta 4.0.0b4 (17/12/2026) — Caixa-preta
 
 - "Gravar o travamento" na tela inicial: limpa os logs, a pessoa reproduz o travamento, e o CelScan lê o dropbox do

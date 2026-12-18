@@ -5,7 +5,7 @@ import { useApp } from "../estado";
 
 /** Nome amigável de cada operação que roda no celular. */
 export const NOMES_TAREFA: Record<string, string> = {
-  turbo_analise: "Analisando o celular", turbo_receita: "Otimizando o celular", turbo_compilar: "Compilando apps",
+  turbo_analise: "Analisando o celular", turbo_receita: "Otimizando o celular", camera_nova: "Deixando a câmera como nova", turbo_compilar: "Compilando apps",
   turbo_manutencao: "Manutenção", faxina_apps: "Removendo apps do sistema", faxina_camera: "Otimizando a câmera",
   destravar: "Destravando app", espaco: "Procurando o que ocupa espaço", apagar: "Guardando no PC e apagando",
   flagrante: "Observando o celular", varredura: "Verificando vírus", turbo_nota: "Medindo a nota",
@@ -24,6 +24,7 @@ function tempo(s: number) {
 export function ProgressoTarefa({ tarefa }: { tarefa: Tarefa }) {
   const p = tarefa.progresso ?? {};
   const [seg, setSeg] = useState(0);
+  const [pulando, setPulando] = useState<string | null>(null);
   useEffect(() => {
     const ini = (tarefa.criada ?? Date.now() / 1000) * 1000;
     const id = window.setInterval(() => setSeg((Date.now() - ini) / 1000), 1000);
@@ -58,7 +59,9 @@ export function ProgressoTarefa({ tarefa }: { tarefa: Tarefa }) {
       <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-fraco">
         <span className="numeros">nesta etapa há {tempo(Math.max(0, seg - marco.current.seg))}</span>
         {tarefa.tipo === "turbo_receita" && (
-          <button className="text-destaque underline" onClick={() => api(`/tarefas/${tarefa.id}/pular`, { corpo: {} }).catch(() => undefined)}>Pular esta etapa</button>
+          pulando === (p.descricao ?? "")
+            ? <span className="text-destaque">Pulando…</span>
+            : <button className="text-destaque underline" onClick={() => { setPulando(p.descricao ?? ""); api(`/tarefas/${tarefa.id}/pular`, { corpo: {} }).catch(() => setPulando(null)); }}>Pular esta etapa</button>
         )}
         <button className="text-fraco underline" onClick={() => { if (window.confirm("Parar esta operação? O que já foi feito fica (e desfaz no Histórico).")) api(`/tarefas/${tarefa.id}/cancelar`, { corpo: {} }).catch(() => undefined); }}>Parar</button>
       </div>

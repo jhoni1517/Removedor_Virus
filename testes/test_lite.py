@@ -92,3 +92,26 @@ def test_lite_sem_ultra_nao_tira_app_google(monkeypatch):
     monkeypatch.setattr(faxina, "apps_da_marca", lambda ap: {"apps": apps})
     assert faxina.alvos_lite(None) == ["com.miui.msa.global"]
     assert len(faxina.alvos_lite(None, ultra=True)) == 2
+
+
+def test_pular_interrompe_comando_longo():
+    import threading
+    import time
+
+    class Lento:
+        serial = "L"
+        abortado = False
+
+        def sh(self, cmd, timeout=120, erro=False):
+            if cmd.startswith("cmd package cancel"):
+                Lento.abortado = True
+                return ""
+            time.sleep(5)
+            return "ok"
+
+    ev = threading.Event()
+    threading.Timer(0.3, ev.set).start()
+    t0 = time.time()
+    r = turbo.manutencao.__wrapped__ if hasattr(turbo.manutencao, "__wrapped__") else None
+    saida = turbo.rodar_interrompivel(Lento(), "cmd package bg-dexopt-job", 60, ev, turbo.ABORTAR["dexopt"])
+    assert saida is None and Lento.abortado and time.time() - t0 < 2 and r is None

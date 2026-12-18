@@ -968,13 +968,49 @@ MANUTENCOES = {
 }
 
 
-def manutencao(ap, ident: str) -> dict[str, Any]:
+# como interromper no celular cada manutenção longa (botão "Pular esta etapa")
+ABORTAR = {"dexopt": "cmd package cancel-bg-dexopt-job", "armazenamento": "sm idle-maint abort"}
+
+
+def rodar_interrompivel(ap, cmd: str, timeout: int, cancelar=None, abortar: str | None = None) -> str | None:
+    """Roda um comando longo numa thread e devolve None se a pessoa pulou/parou (o celular é avisado para
+    parar o serviço também). Sem isso o 'Pular esta etapa' só valia quando o comando acabava sozinho."""
+    if cancelar is None:
+        return ap.sh(cmd, timeout=timeout, erro=True)
+    saida: list[str] = []
+    erro: list[BaseException] = []
+
+    def rodar():
+        try:
+            saida.append(ap.sh(cmd, timeout=timeout, erro=True))
+        except BaseException as e:  # noqa: BLE001 - devolvido para a thread principal
+            erro.append(e)
+
+    t = threading.Thread(target=rodar, daemon=True)
+    t.start()
+    while t.is_alive():
+        if cancelar.is_set():
+            if abortar:
+                try:
+                    ap.sh(abortar, timeout=20)
+                except AdbErro:
+                    pass
+            return None
+        t.join(0.5)
+    if erro:
+        raise erro[0]
+    return saida[0] if saida else ""
+
+
+def manutencao(ap, ident: str, cancelar=None) -> dict[str, Any]:
     if ident not in MANUTENCOES:
         raise ValueError(f"manutenção desconhecida: {ident}")
     titulo, _desc, cmd, timeout, sdk_min = MANUTENCOES[ident]
     if sdk_min and _sdk(ap) < sdk_min:
         return {"id": ident, "titulo": titulo, "ok": False, "saida": f"precisa do Android {_versao(sdk_min)}+"}
-    saida = ap.sh(cmd, timeout=timeout, erro=True)
+    saida = rodar_interrompivel(ap, cmd, timeout, cancelar, ABORTAR.get(ident))
+    if saida is None:
+        return {"id": ident, "titulo": titulo, "ok": False, "saida": "interrompida", "pulada": True}
     return {"id": ident, "titulo": titulo, "ok": not _falhou(saida), "saida": saida.strip()[-300:]}
 
 
@@ -1395,7 +1431,7 @@ def _aplicar_etapas(ap, ids: list[str], progresso: Progresso, cancelar_tudo) -> 
                 if r["desfazer_id"]:
                     desfazer_ids.append(r["desfazer_id"])
             elif ident in MANUTENCOES:
-                ok = manutencao(ap, ident)["ok"]
+                ok = manutencao(ap, ident, cancelar)["ok"]
                 detalhe = "feita" if ok else "o Android recusou"
             elif ident == "compilar_mais_usados":
                 r = compilar_apps(ap, "completa", alvos_compilacao(ap, "mais_usados"), cancelar=cancelar)
@@ -1432,9 +1468,11 @@ def _aplicar_etapas(ap, ids: list[str], progresso: Progresso, cancelar_tudo) -> 
             elif ident == "camera":
                 from celscan.acoes import faxina
 
-                c = faxina.camera_rapida(ap)
+                c = faxina.camera_nova(ap)
                 ok = bool(c["apps"])
-                detalhe = f"{len(c['apps'])} app(s) de câmera/galeria" if ok else "câmera não encontrada"
+                detalhe = (f"{len(c['apps'])} app(s) de câmera/galeria"
+                           + (f"; reativados: {', '.join(c['reativados'])}" if c["reativados"] else "")
+                           if ok else "câmera não encontrada")
             elif ident == "domar_pesados":
                 from celscan.acoes import destravar
 

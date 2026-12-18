@@ -39,6 +39,7 @@ NOMES = {
     "remocao": "remoção de vírus",
     "turbo_analise": "análise do celular",
     "turbo_receita": "otimização",
+    "camera_nova": "câmera como nova",
     "turbo_compilar": "compilação de apps",
     "turbo_manutencao": "manutenção",
     "turbo_nota": "medição da nota",

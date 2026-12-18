@@ -675,3 +675,12 @@ h3 { font-stretch: 108%; }
 .causas h3 { margin: 0; font-size: 1.05rem; font-weight: 650; }
 .causas p { margin: 4px 0 0; color: var(--fraco); line-height: 1.5; }
 .causas b { color: var(--tinta); font-weight: 600; }
+.niveis { margin: 24px 0 0; padding: 0; border: 0; display: grid; gap: 8px; max-width: 560px; }
+.niveis legend { font-weight: 650; margin-bottom: 8px; }
+.nivel { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: baseline; padding: 12px 16px; border-radius: 14px; background: var(--superficie); box-shadow: inset 0 0 0 1px var(--linha); cursor: pointer; }
+.nivel input { accent-color: var(--acao); grid-row: span 2; align-self: center; width: 18px; height: 18px; }
+.nivel-ativo { box-shadow: inset 0 0 0 2px var(--acao); }
+.nivel-nome { font-weight: 650; }
+.nivel-desc { color: var(--fraco); font-size: .9rem; line-height: 1.45; }
+.marcar { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; font-size: .93rem; }
+.marcar input { margin-top: 3px; accent-color: var(--acao); }

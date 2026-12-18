@@ -21,8 +21,15 @@ interface Gravacao { causas: Causa[]; arquivo: string; segundos: number }
 interface Guia { itens: { id: string; titulo: string; ok: boolean | null; como: string }[]; pronto: boolean }
 interface Ficha { nome?: string; modelo?: string; bateria_c?: number | null; bateria_saude?: number | string | null; ram_gb?: number | null; ram_livre_gb?: number | null }
 
+type Nivel = "normal" | "lite" | "ultra";
+const NIVEIS: [Nivel, string, string][] = [
+  ["normal", "Rápido", "Tira o que roda escondido e prepara câmera e vídeo. Nenhum app some."],
+  ["lite", "Lite", "Também some com apps de fábrica que quase ninguém usa, sem animações e desfoque, tela em Full HD."],
+  ["ultra", "Ultra", "O máximo: tela em HD, sai o app Google e o Google Fotos, e apps que você não abriu em 3 dias só rodam abertos."],
+];
+
 const APPS: [string, string][] = [
-  ["com.android.camera", "Câmera"], ["com.netflix.mediaclient", "Netflix"],
+  ["com.netflix.mediaclient", "Netflix"],
   ["com.crunchyroll.crunchyroid", "Crunchyroll"], ["com.google.android.youtube", "YouTube"],
 ];
 
@@ -69,6 +76,10 @@ export default function Inicio({ irPara }: { irPara: (secao: "varredura" | "otim
   const [destravando, setDestravando] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [guia, setGuia] = useState<Guia | null>(null);
+  const [nivel, setNivel] = useState<Nivel>("normal");
+  const [zerarCamera, setZerarCamera] = useState(false);
+  const [camera, setCamera] = useState<{ apps: unknown[]; reativados: string[]; avisos: string[] } | null>(null);
+  const [cameraRodando, setCameraRodando] = useState(false);
   const [gravando, setGravando] = useState(false);
   const [lendo, setLendo] = useState(false);
   const [gravacao, setGravacao] = useState<Gravacao | null>(null);
@@ -90,7 +101,20 @@ export default function Inicio({ irPara }: { irPara: (secao: "varredura" | "otim
     return () => { vivo = false; };
   }, [d?.serial]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function deixarRapido(nivel: "normal" | "lite" | "ultra" = "normal") {
+  async function cameraNova() {
+    if (!d) return;
+    if (zerarCamera && !window.confirm("Zerar as configurações da câmera? Ela volta como veio de fábrica (modo, marca d'água, grade, etc.). As fotos e vídeos não são apagados.")) return;
+    setCameraRodando(true); setCamera(null);
+    try {
+      const t = await esperar(await api<Tarefa<{ apps: unknown[]; reativados: string[]; avisos: string[] }>>("/turbo/camera-nova", { corpo: { serial: d.serial, zerar: zerarCamera } }));
+      if (t.estado === "concluida" && t.resultado) setCamera(t.resultado);
+      else avisar({ tipo: "erro", texto: t.erro ?? "Não consegui mexer na câmera." });
+    } catch (e) {
+      avisar({ tipo: "erro", texto: (e as Error).message });
+    } finally { setCameraRodando(false); }
+  }
+
+  async function deixarRapido(nivel: Nivel = "normal") {
     if (!d) return;
     const lite = nivel === "lite", ultra = nivel === "ultra";
     if (ultra && !window.confirm("Modo Ultra: tudo do Modo Lite e mais: tela em HD (um pouco menos nítida), some o app Google (Discover, Ok Google) e o Google Fotos, e os apps que você não abriu nos últimos 3 dias só funcionam abertos (mensagens, bancos e despertador ficam livres). Tudo volta em Ferramentas avançadas › Pontos de restauração. Continuar?")) return;
@@ -239,16 +263,42 @@ export default function Inicio({ irPara }: { irPara: (secao: "varredura" | "otim
                 <button className="botao-texto" onClick={() => conferirGuia(d.serial)}>Já fiz, conferir</button>
               </div>
             )}
+            {!trabalhando && (
+              <fieldset className="niveis">
+                <legend>Quanto deixar leve?</legend>
+                {NIVEIS.map(([id, nome, desc]) => (
+                  <label key={id} className={nivel === id ? "nivel nivel-ativo" : "nivel"}>
+                    <input type="radio" name="nivel" value={id} checked={nivel === id} onChange={() => setNivel(id)} />
+                    <span className="nivel-nome">{nome}</span>
+                    <span className="nivel-desc">{desc}</span>
+                  </label>
+                ))}
+              </fieldset>
+            )}
             <div className="inicio-acoes">
-              <button className="botao-grande" onClick={() => deixarRapido()} disabled={trabalhando}>{trabalhando ? "Trabalhando…" : "Deixar rápido"}</button>
-              {!trabalhando && <button className="botao-contorno" onClick={() => deixarRapido("lite")}>Modo Lite</button>}
+              <button className="botao-grande" onClick={() => deixarRapido(nivel)} disabled={trabalhando}>
+                {trabalhando ? "Trabalhando…" : nivel === "normal" ? "Deixar rápido" : `Deixar no modo ${nivel === "lite" ? "Lite" : "Ultra"}`}
+              </button>
             </div>
-            {!trabalhando && <p className="inicio-nota"><b>Modo Lite</b> é o mais leve possível: tira tudo o que roda escondido e não é essencial, desliga animações e desfoque e passa a tela para Full HD.{" "}
-              <button className="botao-texto" onClick={() => deixarRapido("ultra")}>Ainda travando? Modo Ultra</button></p>}
           </>
         )}
 
         <Leituras f={ficha} />
+
+        <div className="inicio-apps">
+          <h2>A câmera trava?</h2>
+          <p className="inicio-nota">Devolve tudo o que a câmera usa por trás, compila câmera e galeria por completo e tira qualquer limite de bateria delas.</p>
+          <label className="marcar"><input type="checkbox" checked={zerarCamera} onChange={(e) => setZerarCamera(e.target.checked)} /> Também zerar as configurações da câmera, como veio de fábrica (as fotos ficam)</label>
+          <div className="inicio-acoes" style={{ marginTop: 12 }}>
+            <button className="botao-contorno" onClick={cameraNova} disabled={cameraRodando || trabalhando}>{cameraRodando ? "Mexendo na câmera…" : "Deixar a câmera como nova"}</button>
+          </div>
+          {camera && (
+            <div className="causas">
+              {camera.apps.length === 0 ? <div><h3>Não achei o app de câmera</h3><p>Este modelo usa uma câmera que o CelScan ainda não conhece.</p></div> : <div><h3>Câmera pronta</h3><p>{camera.apps.length} app(s) de câmera e galeria preparados{camera.reativados.length ? `; ${camera.reativados.length} peça(s) que estavam desligadas foram religadas` : ""}. Abra a câmera para conferir.</p></div>}
+              {camera.avisos.map((a) => <div key={a}><p>{a}</p></div>)}
+            </div>
+          )}
+        </div>
 
         <div className="inicio-apps">
           <h2>Só um app está travando?</h2>

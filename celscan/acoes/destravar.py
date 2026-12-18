@@ -85,7 +85,7 @@ def escrita_liberada(texto: str) -> bool | None:
 
 
 def montar(f: dict[str, Any], s: dict[str, str], marca_apps: list[dict[str, Any]],
-           ajustes: dict[str, bool] | None = None) -> dict[str, Any]:
+           ajustes: dict[str, bool] | None = None, usados_14d: set[str] | None = None) -> dict[str, Any]:
     """Junta o que foi medido e devolve os problemas (do mais grave ao mais leve) e o que já está bom.
 
     Tudo é conferido no ESTADO atual: o que já foi consertado não volta a aparecer como problema."""
@@ -109,11 +109,15 @@ def montar(f: dict[str, Any], s: dict[str, str], marca_apps: list[dict[str, Any]
              "Desconecte e conecte o cabo, aceite a depuração USB no celular e analise de novo.", [])
     dex = ler_dexopt(s.get("dexopt", ""))
     ativos = set(re.findall(r"^package:([\w.]+)", s.get("ativos", ""), re.M))
-    ruins = [p for p, st in dex.items() if st in RUINS]
-    pct_ruim = round(100 * len(ruins) / len(dex)) if dex else None
+    # 'verify' é o normal de app que a pessoa nunca abre (o Android só compila o que é usado): só conta como
+    # problema em app usado nos últimos 14 dias. Os outros estados ruins contam sempre.
+    usados = set(usados_14d) if usados_14d is not None else set(dex)
+    ruins = [p for p, st in dex.items() if st in RUINS and (st != "verify" or p in usados)]
+    base = [p for p in dex if p in usados] or list(dex)
+    pct_ruim = round(100 * len(ruins) / len(base)) if base else None
     if pct_ruim is not None and pct_ruim >= 30:
         prob("sem_compilar", "alta", "Apps rodando sem compilar",
-             f"{len(ruins)} de {len(dex)} apps ({pct_ruim}%) estão sem a otimização do Android.",
+             f"{len(ruins)} dos {len(base)} apps que você usa ({pct_ruim}%) estão sem a otimização do Android.",
              "Compila agora o sistema e os apps mais usados (o Android só faria de madrugada, parado e carregando"
              + (", e a Xiaomi quase nunca deixa" if xiaomi else "") + "). É a causa nº 1 de travar depois de "
              "atualização.",
@@ -241,7 +245,14 @@ def diagnostico(ap, f: dict[str, Any] | None = None, progresso=None) -> dict[str
 
     if progresso:
         progresso(1, "compilação dos apps, espaço, apps de fábrica e ajustes (ao mesmo tempo)")
-    with ThreadPoolExecutor(4) as ex:
+    def usados():
+        try:
+            return {p for p, d in turbo.ultimo_uso(ap).items() if d is not None and d <= 14}
+        except Exception:  # noqa: BLE001 - sem estatística de uso: critério antigo
+            return None
+
+    with ThreadPoolExecutor(5) as ex:
+        fut_u = ex.submit(usados)
         fut_f = ex.submit(turbo.ficha, ap) if f is None else None
         fut_s = ex.submit(ap.script, DIAG, timeout=180)
         fut_m, fut_a = ex.submit(marca), ex.submit(ajustes)
@@ -253,7 +264,7 @@ def diagnostico(ap, f: dict[str, Any] | None = None, progresso=None) -> dict[str
             progresso(3, "propaganda e apps de fábrica")
         aj = fut_a.result()
         f = fut_f.result() if fut_f is not None else (f.result() if hasattr(f, "result") else f)
-    return montar(f, s, m, aj)
+    return montar(f, s, m, aj, fut_u.result())
 
 
 def destravar_app(ap, pkg: str, compilar: bool = True) -> dict[str, Any]:

@@ -416,8 +416,8 @@ function PainelReceita({ d }: { d: Dispositivo }) {
   useEffect(() => { if (res) setMarcadas(new Set(res.etapas.filter((e) => e.marcada).map((e) => e.id))); }, [analise?.id, res]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (analise?.estado === "erro") avisar({ tipo: "erro", texto: analise.erro ?? "A análise falhou." }); }, [analise?.id, analise?.estado]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function montar() {
-    await rodar("montar", async () => { await api<Tarefa<Analise>>("/turbo/receita/analisar", { corpo: { serial: d.serial } }).then(esperar); });
+  async function montar(nivel: "normal" | "lite" | "ultra" = "normal") {
+    await rodar("montar", async () => { await api<Tarefa<Analise>>("/turbo/receita/analisar", { corpo: { serial: d.serial, lite: nivel === "lite", ultra: nivel === "ultra" } }).then(esperar); });
   }
   async function reiniciarAgora() {
     if (!window.confirm("Reiniciar o celular agora? Vários ajustes só valem depois disso. Quando ele voltar, o CelScan analisa de novo sozinho.")) return;
@@ -450,7 +450,13 @@ function PainelReceita({ d }: { d: Dispositivo }) {
   return (
     <Cartao className="p-5">
       <Cabeca icone={<Sparkles size={18} aria-hidden />} titulo="Otimização completa">Mede por que este celular trava e monta o conserto de cada causa. Confira as etapas e aplique tudo de uma vez.</Cabeca>
-      {!analisando && !otimizando && <Botao className="mt-3" variante={etapas ? "secundario" : "primario"} onClick={montar} disabled={!!ocupado}>{etapas ? "Analisar de novo" : "Ver o que dá para otimizar"}</Botao>}
+      {!analisando && !otimizando && (
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <Botao variante={etapas ? "secundario" : "primario"} onClick={() => montar()} disabled={!!ocupado}>{etapas ? "Analisar de novo" : "Ver o que dá para otimizar"}</Botao>
+          <Botao variante="secundario" onClick={() => montar("lite")} disabled={!!ocupado}>Nível Lite</Botao>
+          <Botao variante="secundario" onClick={() => montar("ultra")} disabled={!!ocupado}>Nível Ultra</Botao>
+        </div>
+      )}
       {analisando && analise && <div className="mt-4"><ProgressoTarefa tarefa={analise} /></div>}
       {otimizando && aplicacao && <div className="mt-4"><ProgressoTarefa tarefa={aplicacao} /></div>}
       {etapas && !feito && problemas.length > 0 && (
